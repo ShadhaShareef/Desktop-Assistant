@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Chat{% endblock %}
+{% block content %}
+
+<div class="row justify-content-center">
+  <div class="col-12 col-md-10 col-lg-8">
+    <div class="card-modern" style="height: 580px; display: flex; flex-direction: column; margin-bottom: 20px;">
+      <!-- Chat Header -->
+      <div class="card-header-modern border-bottom py-3 d-flex align-items-center justify-content-between flex-shrink-0" style="background-color: var(--accent-light);">
+        <div class="d-flex align-items-center">
+          <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; font-size: 1.2rem; flex-shrink: 0; box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);">
+            <i class="bi bi-robot"></i>
+          </div>
+          <div>
+            <h6 class="mb-0 fw-bold text-white" style="font-size: 0.95rem;">Gemini AI Assistant</h6>
+            <small class="text-success fw-bold" style="font-size: 0.7rem;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; vertical-align: middle;"></i> Online</small>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-outline-warm px-2.5 py-1" id="clearChatBtn" style="font-size: 0.72rem; border-radius: 6px;"><i class="bi bi-trash me-1"></i> Clear History</button>
+      </div>
+
+      <!-- Chat Messages Body -->
+      <div class="card-body-modern flex-grow-1 p-3 overflow-y-auto" id="chatBody" style="background-color: #0b0f19; display: block; overflow-x: hidden; border-bottom: 1px solid var(--border-color);">
+        <!-- Messages will be injected here via JS -->
+      </div>
+
+      <!-- Quick Action Chips -->
+      <div class="px-3 py-2 border-top flex-shrink-0" style="overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; border-bottom: 1px solid var(--border-color); background-color: var(--bg-card);">
+        <span class="badge bg-accent-light text-white border p-2 me-1 rounded-pill suggestion-chip" style="border-color: var(--border-color) !important; cursor: pointer; font-size: 0.75rem; font-weight: 500;">Add task study at 2pm</span>
+        <span class="badge bg-accent-light text-white border p-2 me-1 rounded-pill suggestion-chip" style="border-color: var(--border-color) !important; cursor: pointer; font-size: 0.75rem; font-weight: 500;">Remind me about DSA test on Friday</span>
+        <span class="badge bg-accent-light text-white border p-2 me-1 rounded-pill suggestion-chip" style="border-color: var(--border-color) !important; cursor: pointer; font-size: 0.75rem; font-weight: 500;">Add goal Learn Flutter</span>
+      </div>
+
+      <!-- Chat Input Footer -->
+      <div class="p-3 border-top flex-shrink-0" style="background-color: var(--bg-card);">
+        <form method="POST" id="chatForm">
+          <div class="input-group">
+            <input type="text" name="message" id="messageInput" class="form-control py-2 px-3" placeholder="Add task, reminder, or just chat..." required autofocus style="border-top-right-radius: 0; border-bottom-right-radius: 0;">
+            <button type="submit" class="btn btn-warm px-4" id="sendBtn" style="border-top-left-radius: 0; border-bottom-left-radius: 0;"><i class="bi bi-send-fill"></i></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Helper hidden elements to interface Flask with JavaScript -->
+{% if reply %}
+<div id="flaskReply" data-reply="{{ reply }}" class="d-none"></div>
+{% endif %}
+
+<style>
+  .chat-msg {
+    display: flex;
+    margin-bottom: 14px;
+    max-width: 80%;
+    clear: both;
+  }
+  .chat-msg.user {
+    margin-left: auto;
+    justify-content: flex-end;
+    float: right;
+  }
+  .chat-msg.assistant {
+    margin-right: auto;
+    float: left;
+  }
+  .chat-bubble-custom {
+    padding: 10px 16px;
+    border-radius: 16px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .chat-msg.user .chat-bubble-custom {
+    background-color: var(--primary);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
+  }
+  .chat-msg.assistant .chat-bubble-custom {
+    background-color: var(--accent-light);
+    color: var(--text-dark);
+    border: 1px solid var(--border-color);
+    border-bottom-left-radius: 4px;
+  }
+</style>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    const chatBody = document.getElementById("chatBody");
+    const chatForm = document.getElementById("chatForm");
+    const messageInput = document.getElementById("messageInput");
+    const flaskReplyEl = document.getElementById("flaskReply");
+    const clearChatBtn = document.getElementById("clearChatBtn");
+    
+    let history = [];
+    try {
+      history = JSON.parse(localStorage.getItem("chat_history")) || [];
+    } catch(e) {
+      history = [];
+    }
+
+    function appendMessageUI(sender, text) {
+      const msgWrapper = document.createElement("div");
+      msgWrapper.style.clear = "both";
+      msgWrapper.style.width = "100%";
+      msgWrapper.style.display = "flow-root";
+      
+      const msgDiv = document.createElement("div");
+      msgDiv.className = `chat-msg ${sender}`;
+      
+      const bubble = document.createElement("div");
+      bubble.className = "chat-bubble-custom";
+      bubble.innerText = text;
+      
+      msgDiv.appendChild(bubble);
+      msgWrapper.appendChild(msgDiv);
+      chatBody.appendChild(msgWrapper);
+      chatBody.scrollTop = chatBody.scrollHeight;
+    }
+
+    // Default welcome message
+    if (history.length === 0) {
+      history.push({
+        sender: "assistant", 
+        text: "Hello! I am your AI assistant. I can update your Google Sheets tabs (DailyTasks, Reminders, Goals) automatically. Try asking me: 'Add task Study at 8 PM'!"
+      });
+      localStorage.setItem("chat_history", JSON.stringify(history));
+    }
+
+    // Handle incoming Flask server reply
+    if (flaskReplyEl) {
+      const replyText = flaskReplyEl.getAttribute("data-reply");
+      const awaiting = sessionStorage.getItem("awaiting_reply");
+      const lastUserMsg = sessionStorage.getItem("last_user_msg");
+      
+      if (awaiting === "true") {
+        if (lastUserMsg) {
+          history.push({sender: "user", text: lastUserMsg});
+        }
+        history.push({sender: "assistant", text: replyText});
+        localStorage.setItem("chat_history", JSON.stringify(history));
+        sessionStorage.removeItem("awaiting_reply");
+        sessionStorage.removeItem("last_user_msg");
+      }
+    }
+
+    // Render all history messages
+    history.forEach(m => appendMessageUI(m.sender, m.text));
+
+    // Handle form submit
+    chatForm.addEventListener("submit", function() {
+      const val = messageInput.value.trim();
+      if (val) {
+        sessionStorage.setItem("awaiting_reply", "true");
+        sessionStorage.setItem("last_user_msg", val);
+        // form submits normally, triggers base.html loading spinner
+      }
+    });
+
+    // Clear history
+    clearChatBtn.addEventListener("click", function() {
+      if (confirm("Clear chat history?")) {
+        localStorage.removeItem("chat_history");
+        chatBody.innerHTML = "";
+        history = [{sender: "assistant", text: "Chat history cleared. How can I help you today?"}];
+        localStorage.setItem("chat_history", JSON.stringify(history));
+        history.forEach(m => appendMessageUI(m.sender, m.text));
+      }
+    });
+
+    // Handle chips
+    document.querySelectorAll(".suggestion-chip").forEach(chip => {
+      chip.addEventListener("click", function() {
+        messageInput.value = this.innerText;
+        messageInput.focus();
+      });
+    });
+  });
+</script>
+{% endblock %}

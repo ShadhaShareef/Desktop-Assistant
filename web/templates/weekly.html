@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Weekly Schedule{% endblock %}
+{% block content %}
+
+<div class="row justify-content-center">
+  <div class="col-12 col-md-10 col-lg-8">
+    
+    <!-- Weekly Planner Input Card -->
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-calendar3 text-primary me-2"></i> Weekly Schedule Planner</span>
+      </div>
+      <div class="card-body-modern">
+        <form method="POST">
+          <div class="mb-3">
+            <label for="userInput" class="form-label">Describe your week</label>
+            <textarea name="user_input" id="userInput" class="form-control" rows="4" placeholder="Describe your week: class schedules, exam deadlines, goals, or recurring activities... Gemini will build a structured Monday-Sunday plan." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-warm w-100 py-2.5 fw-bold"><i class="bi bi-magic me-1"></i> Generate Weekly Plan</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Proposed Weekly Plan Card -->
+    {% if weekly %}
+    <div class="card-modern mt-4">
+      <div class="card-header-modern border-bottom">
+        <span class="fw-bold text-white"><i class="bi bi-calendar-check text-success me-2"></i> Proposed Weekly Plan</span>
+      </div>
+      <div class="card-body-modern p-0">
+        <!-- Accordion for Days -->
+        <div class="accordion accordion-flush" id="weeklyAccordion">
+          {% set current_day_name = now.strftime('%A') %}
+          {% for day in weekly %}
+          {% set day_name = day.get('day','').strip() %}
+          {% set is_today = day_name == current_day_name %}
+          
+          <div class="accordion-item bg-transparent" style="border-color: var(--border-color) !important;">
+            <h2 class="accordion-header" id="heading-{{ loop.index0 }}">
+              <button class="accordion-button {% if not is_today %}collapsed{% endif %} fw-bold py-3 px-4" type="button" 
+                      data-bs-toggle="collapse" data-bs-target="#collapse-{{ loop.index0 }}" 
+                      aria-expanded="{% if is_today %}true{% else %}false{% endif %}" 
+                      aria-controls="collapse-{{ loop.index0 }}"
+                      style="background-color: {% if is_today %}var(--accent-light){% else %}transparent{% endif %}; color: var(--text-dark); box-shadow: none;">
+                <span>
+                  <i class="bi bi-calendar-day me-2 {% if is_today %}text-success{% else %}text-primary{% endif %}"></i>
+                  {{ day_name }}
+                  {% if is_today %}<span class="badge bg-success text-white ms-2 text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.3px;">Today</span>{% endif %}
+                </span>
+              </button>
+            </h2>
+            <div id="collapse-{{ loop.index0 }}" class="accordion-collapse collapse {% if is_today %}show{% endif %}" 
+                 aria-labelledby="heading-{{ loop.index0 }}" data-bs-parent="#weeklyAccordion">
+              <div class="accordion-body px-4 py-3 bg-transparent">
+                
+                <!-- Visual Timeline for the Day -->
+                <div class="position-relative ps-4 py-2">
+                  <!-- Timeline Dotted line -->
+                  <div class="position-absolute start-0 top-0 bottom-0 border-start border-2 border-dashed" style="left: 11px !important; border-color: var(--border-color) !important; border-style: dashed !important;"></div>
+                  
+                  {% if day.get('schedule', []) %}
+                    {% for item in day.get('schedule', []) %}
+                    {% set item_type = item.get('type','').strip().lower() %}
+                    
+                    <!-- Determine bullet colors -->
+                    {% if 'class' in item_type or 'lecture' in item_type or 'school' in item_type or 'college' in item_type %}
+                      {% set bullet_color = "var(--success)" %}
+                      {% set badge_style = "bg-success bg-opacity-10 text-success border border-success border-opacity-10" %}
+                    {% elif 'study' in item_type or 'learn' in item_type or 'code' in item_type or 'exam' in item_type %}
+                      {% set bullet_color = "var(--text-info)" %}
+                      {% set badge_style = "bg-info bg-opacity-10 text-info border border-info border-opacity-10" %}
+                    {% elif 'reminder' in item_type or 'alert' in item_type %}
+                      {% set bullet_color = "var(--warning)" %}
+                      {% set badge_style = "bg-warning bg-opacity-10 text-warning border border-warning border-opacity-10" %}
+                    {% else %}
+                      {% set bullet_color = "var(--primary)" %}
+                      {% set badge_style = "bg-primary bg-opacity-10 text-primary border border-primary border-opacity-10" %}
+                    {% endif %}
+                    
+                    <div class="position-relative mb-3 pb-1 d-flex justify-content-between align-items-center">
+                      <div class="position-absolute rounded-circle bg-accent-light border border-2 d-flex align-items-center justify-content-center" 
+                           style="left: -37px; width: 16px; height: 16px; z-index: 2; border-color: {{ bullet_color }} !important;">
+                        <div class="rounded-circle" style="width: 4px; height: 4px; background-color: {{ bullet_color }};"></div>
+                      </div>
+                      
+                      <div class="ms-3 flex-grow-1" style="min-width: 0;">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                          <span class="badge bg-accent-light text-white border border-secondary border-opacity-20 fw-bold px-2 py-0.5" style="font-size: 0.65rem;">{{ item.get('time','') }}</span>
+                          <span class="badge {{ badge_style }} fw-bold px-2 py-0.5 rounded-3 text-uppercase" style="font-size: 0.58rem; letter-spacing: 0.3px;">{{ item.get('type','') }}</span>
+                        </div>
+                        <h6 class="mt-2 mb-0 fw-semibold text-white text-wrap" style="font-size: 0.9rem;">{{ item.get('task','') }}</h6>
+                      </div>
+                    </div>
+                    {% endfor %}
+                  {% else %}
+                    <p class="text-muted small mb-0">No events planned for {{ day_name }}.</p>
+                  {% endif %}
+                </div>
+
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        
+        <div class="p-4 bg-accent-light border-top text-center" style="border-color: var(--border-color) !important;">
+          <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i> To save this plan, copy the tasks manually or use the <a href="/schedule" class="text-primary fw-bold text-decoration-none">Daily Planner</a>.</p>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Planner Mode Switcher link -->
+    <div class="text-center mt-4 mb-5">
+      <a href="/schedule" class="btn btn-outline-warm px-4 py-2"><i class="bi bi-clock-history me-2"></i> Plan Daily Schedule instead</a>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}

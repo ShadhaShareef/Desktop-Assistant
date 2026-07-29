@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Habits{% endblock %}
+{% block content %}
+
+<div class="row">
+  <div class="col-12 col-xl-8">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-calendar2-check text-primary me-2"></i> Habit Tracker</span>
+        <span class="badge bg-primary-light text-primary rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.75rem;">{{ habits|length }} Habits</span>
+      </div>
+      <div class="card-body-modern p-0">
+        <div class="table-responsive">
+          <table class="table table-modern table-hover align-middle mb-0" style="min-width: 600px;">
+            <thead>
+              <tr class="bg-accent-light">
+                <th class="text-white" style="width: 30%; padding-left: 24px; border-bottom: 2px solid var(--border-color) !important;">Habit</th>
+                {% for day_name in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+                  {% set is_today_header = day_name == weekday_label %}
+                  <th class="text-center {% if is_today_header %}text-primary{% endif %}" style="padding: 14px 10px; border-bottom: 2px solid var(--border-color) !important;">
+                    <span class="text-white {% if is_today_header %}bg-primary text-white rounded-pill px-2.5 py-1 fw-bold{% endif %}" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+                      {{ day_name }}
+                    </span>
+                  </th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% if habits %}
+                {% for h in habits %}
+                {% set outer_index = loop.index0 %}
+                <tr style="border-bottom: 1px solid var(--border-color) !important;">
+                  <td class="fw-bold text-white px-4 text-truncate" style="font-size: 0.92rem; max-width: 180px; border-bottom: none !important;" title="{{ h.get('Habit','') }}">{{ h.get('Habit','') }}</td>
+                  {% for day_idx in range(7) %}
+                    {% set day_name = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day_idx] %}
+                    {% set done = h.get(day_name,'') == '✅' %}
+                    <td class="text-center" style="border-bottom: none !important;">
+                      <a href="/habits/toggle/{{ outer_index }}/{{ day_idx }}" class="text-decoration-none d-inline-flex align-items-center justify-content-center" onclick="showLoading()" style="width: 32px; height: 32px; outline: none;">
+                        {% if done %}
+                          <span class="fs-4 text-success" title="Done! Click to toggle"><i class="bi bi-check-circle-fill"></i></span>
+                        {% else %}
+                          <span class="fs-4 text-muted-dim opacity-50 hover-opacity-100" title="Click to check"><i class="bi bi-circle"></i></span>
+                        {% endif %}
+                      </a>
+                    </td>
+                  {% endfor %}
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="8" class="text-center py-5 text-muted">
+                    <i class="bi bi-calendar-x d-block fs-2 mb-2"></i>
+                    No habits created yet. Start tracking below!
+                  </td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-plus-circle text-primary me-2"></i> Add New Habit</span>
+      </div>
+      <div class="card-body-modern">
+        <form method="POST" action="/habits/add">
+          <div class="mb-4">
+            <label for="habitInput" class="form-label">Habit Name</label>
+            <input type="text" name="habit" id="habitInput" class="form-control" placeholder="New habit (e.g. Read 30 min, Gym)" required autofocus>
+          </div>
+          <button type="submit" class="btn btn-warm w-100 py-2.5 fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> Add Habit</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .hover-opacity-100 {
+    transition: all 0.2s;
+  }
+  .hover-opacity-100:hover {
+    opacity: 1 !important;
+    color: var(--primary) !important;
+  }
+</style>
+
+{% endblock %}

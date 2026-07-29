@@ -1,0 +1,30 @@
+# Google Cloud API credentials
+credentials.json
+
+# Environment
+.env
+env/
+
+# Bootstrapping / setup scripts
+get-pip.py
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Vercel (build output, not needed in repo)
+web/.vercel/

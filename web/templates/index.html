@@ -1,0 +1,563 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<!-- Custom Calendar & Dashboard styles -->
+<style>
+  .calendar-day-cell {
+    border: 1px solid rgba(255, 255, 255, 0.03);
+    transition: all 0.15s ease-in-out;
+  }
+  .calendar-day-cell:hover {
+    background-color: var(--accent-light) !important;
+    border-color: rgba(59, 130, 246, 0.3) !important;
+  }
+  .calendar-day-cell.selected {
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
+    border-color: var(--primary) !important;
+  }
+  .calendar-day-cell.today {
+    border: 2px solid var(--primary) !important;
+  }
+  .calendar-day-cell.other-month {
+    opacity: 0.25;
+  }
+  .calendar-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .dot-reminder {
+    background-color: var(--warning);
+    box-shadow: 0 0 4px var(--warning);
+  }
+  .dot-exam {
+    background-color: var(--danger);
+    box-shadow: 0 0 4px var(--danger);
+  }
+</style>
+
+<!-- Welcoming Jumbotron Card -->
+<div class="card-modern p-4 mb-4" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid rgba(59, 130, 246, 0.15); box-shadow: 0 4px 30px rgba(59, 130, 246, 0.08);">
+  <div class="row align-items-center">
+    <div class="col-md-8 text-white">
+      <h2 class="fw-bold mb-1" style="color: #ffffff !important; text-shadow: 0 0 12px rgba(59, 130, 246, 0.3);">Welcome Back! 🌌</h2>
+      <p class="mb-0 text-white opacity-75">Your assistant companion dashboard is synced and active.</p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+      <span class="badge bg-accent-light text-white fs-7 py-2 px-3 rounded-3" style="border: 1px solid rgba(255,255,255,0.08);">
+        <i class="bi bi-calendar-event me-2 text-primary"></i><span id="liveDate">Today</span>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Stats Grid (2x2 on Mobile, 4x1 on Desktop) -->
+<div class="row g-3">
+  <!-- Tasks Card -->
+  <div class="col-6 col-lg-3">
+    <div class="card-modern h-100 p-3 d-flex flex-column justify-content-between mb-0">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="bg-primary-light p-2 rounded-3 text-primary" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;">
+          <i class="bi bi-check2-square fs-5"></i>
+        </div>
+        <a href="/tasks" class="btn btn-sm bg-accent-light border-0 rounded-circle p-1" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;"><i class="bi bi-arrow-right text-white"></i></a>
+      </div>
+      <div>
+        <h3 class="fw-bold mb-0 text-white">{{ pending_count }}</h3>
+        <small class="text-white opacity-75 fw-semibold">Pending Tasks</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Prayers Card -->
+  <div class="col-6 col-lg-3">
+    <div class="card-modern h-100 p-3 d-flex flex-column justify-content-between mb-0">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="bg-success-light p-2 rounded-3 text-success" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;">
+          <i class="bi bi-moon-stars fs-5"></i>
+        </div>
+        <a href="/prayers" class="btn btn-sm bg-accent-light border-0 rounded-circle p-1" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;"><i class="bi bi-arrow-right text-white"></i></a>
+      </div>
+      <div>
+        <h3 class="fw-bold mb-0 text-white">{{ prayer_done }}/5</h3>
+        <small class="text-white opacity-75 fw-semibold">Prayers Completed</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Goals Card -->
+  <div class="col-6 col-lg-3">
+    <div class="card-modern h-100 p-3 d-flex flex-column justify-content-between mb-0">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="bg-warning-light p-2 rounded-3 text-warning" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;">
+          <i class="bi bi-trophy fs-5"></i>
+        </div>
+        <a href="/goals" class="btn btn-sm bg-accent-light border-0 rounded-circle p-1" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;"><i class="bi bi-arrow-right text-white"></i></a>
+      </div>
+      <div>
+        <h3 class="fw-bold mb-0 text-white">{{ goal_count }}</h3>
+        <small class="text-white opacity-75 fw-semibold">Active Goals</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Habits Card -->
+  <div class="col-6 col-lg-3">
+    <div class="card-modern h-100 p-3 d-flex flex-column justify-content-between mb-0">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="bg-danger-light p-2 rounded-3 text-danger" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;">
+          <i class="bi bi-calendar2-check fs-5"></i>
+        </div>
+        <a href="/habits" class="btn btn-sm bg-accent-light border-0 rounded-circle p-1" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;"><i class="bi bi-arrow-right text-white"></i></a>
+      </div>
+      <div>
+        <h3 class="fw-bold mb-0 text-white">{{ habits|length }}</h3>
+        <small class="text-white opacity-75 fw-semibold">Habits Tracked</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Exam Countdowns -->
+{% if exams %}
+<div class="card-modern mt-4">
+  <div class="card-header-modern">
+    <span><i class="bi bi-journal-bookmark text-danger me-2"></i> Exam Countdowns</span>
+    <a href="/exams" class="btn btn-sm btn-outline-warm px-3">Manage</a>
+  </div>
+  <div class="card-body-modern">
+    <div class="row g-3">
+      {% for e in exams %}
+      {% set days_left = e.get('_remaining', 0) %}
+      <div class="col-6 col-md-3">
+        {% if days_left is not none %}
+          {% if days_left < 0 %}
+            {% set card_bg = "bg-accent-light border-secondary" %}
+            {% set text_main = "text-muted" %}
+            {% set text_sub = "text-muted" %}
+          {% elif days_left < 3 %}
+            {% set card_bg = "bg-danger bg-opacity-25 border-danger" %}
+            {% set text_main = "text-danger" %}
+            {% set text_sub = "text-danger" %}
+          {% elif days_left < 7 %}
+            {% set card_bg = "bg-warning bg-opacity-25 border-warning" %}
+            {% set text_main = "text-warning" %}
+            {% set text_sub = "text-warning" %}
+          {% else %}
+            {% set card_bg = "bg-primary bg-opacity-25 border-primary" %}
+            {% set text_main = "text-primary" %}
+            {% set text_sub = "text-primary" %}
+          {% endif %}
+        {% else %}
+          {% set card_bg = "bg-accent-light border-secondary" %}
+          {% set text_main = "text-muted" %}
+          {% set text_sub = "text-muted" %}
+        {% endif %}
+        <div class="h-100 border text-center p-3 {{ card_bg }}" style="border-radius: 12px; transition: all 0.2s;">
+          <div class="fw-bold fs-2 mb-0 {{ text_main }}">{{ days_left if days_left is not none else '—' }}</div>
+          <div class="{{ text_sub }} small fw-semibold mb-2" style="font-size: 0.72rem;">days remaining</div>
+          <div class="fw-bold small text-truncate text-white" title="{{ e.get('Subject','') }}">{{ e.get('Subject','') }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Calendar & Upcoming Agenda Layout Split -->
+<div class="row">
+  <!-- Interactive Monthly Calendar (Left) -->
+  <div class="col-12 col-lg-7 mt-4">
+    <div class="card-modern h-100 mb-0">
+      <div class="card-header-modern">
+        <span><i class="bi bi-calendar3 text-primary me-2"></i> Companion Calendar</span>
+        <div class="d-flex align-items-center gap-2">
+          <button id="prevMonth" class="btn btn-sm btn-outline-warm p-1" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-chevron-left"></i></button>
+          <span id="calendarMonthYear" class="fw-bold text-white small px-2">Month Year</span>
+          <button id="nextMonth" class="btn btn-sm btn-outline-warm p-1" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-chevron-right"></i></button>
+        </div>
+      </div>
+      <div class="card-body-modern">
+        <!-- Calendar Days Grid -->
+        <div class="calendar-grid-container mb-3">
+          <div class="d-grid text-center text-muted fw-bold mb-2" style="grid-template-columns: repeat(7, 1fr); font-size: 0.75rem;">
+            <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+          </div>
+          <div id="calendarDays" class="d-grid text-center" style="grid-template-columns: repeat(7, 1fr); row-gap: 8px;">
+            <!-- Rendered days injected by script -->
+          </div>
+        </div>
+        
+        <!-- Day Events Detail drawer -->
+        <div id="selectedDayEvents" class="border-top pt-3 mt-3 d-none">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0 fw-bold text-white" id="selectedDateLabel">Agenda for Selected Date</h6>
+            <button class="btn btn-sm btn-warm rounded-pill py-1.5 px-3 fw-bold" id="addEventBtn" style="font-size: 0.75rem;"><i class="bi bi-plus-circle me-1"></i> Add Event</button>
+          </div>
+          <div id="selectedDayEventsList">
+            <!-- Rendered events injected by script -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reminders & Habits Grid (Right) -->
+  <div class="col-12 col-lg-5 mt-4">
+    <div class="d-flex flex-column gap-4 h-100">
+      
+      <!-- Upcoming Reminders -->
+      <div class="card-modern mb-0">
+        <div class="card-header-modern">
+          <span><i class="bi bi-bell text-warning me-2"></i> Upcoming Reminders</span>
+          <a href="/reminders" class="btn btn-sm btn-outline-warm px-3">View All</a>
+        </div>
+        <div class="card-body-modern p-0">
+          {% if upcoming %}
+            <div class="list-group list-group-flush">
+              {% for r, due in upcoming %}
+              <div class="list-group-item d-flex justify-content-between align-items-center py-3 px-4 bg-transparent border-0 border-bottom" style="border-color: var(--border-color) !important;">
+                <div class="d-flex align-items-center" style="min-width: 0;">
+                  <div class="bg-warning-light p-2 rounded-3 text-warning me-3" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i class="bi bi-clock"></i>
+                  </div>
+                  <div class="text-truncate">
+                    <h6 class="mb-0 fw-semibold text-white text-truncate">{{ r.get('Item','') }}</h6>
+                    <small class="text-muted">{{ r.get('Type','General') }}</small>
+                  </div>
+                </div>
+                <span class="badge bg-warning-light text-warning fw-semibold px-2 py-1 rounded-3 flex-shrink-0" style="font-size: 0.75rem; max-width: 100px;"><i class="bi bi-calendar-check me-1"></i> {{ due }}</span>
+              </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="p-4 text-center">
+              <i class="bi bi-bell-slash text-muted fs-2"></i>
+              <p class="text-muted mt-2 mb-0">No upcoming reminders.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Habits Today -->
+      <div class="card-modern mb-0">
+        <div class="card-header-modern">
+          <span><i class="bi bi-calendar2-check text-success me-2"></i> Habits Today</span>
+          <a href="/habits" class="btn btn-sm btn-outline-warm px-3">Tracker</a>
+        </div>
+        <div class="card-body-modern">
+          {% if habits %}
+            <div class="row g-2">
+              {% for h in habits %}
+              {% set cols = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+              {% set today_col = cols[now.weekday()] %}
+              {% set is_done = h.get(today_col,'') == '✅' %}
+              <div class="col-6">
+                <div class="d-flex align-items-center p-2 rounded-3 border {{ 'bg-success bg-opacity-10 border-success border-opacity-20 text-success' if is_done else 'bg-accent-light border-white border-opacity-5 text-muted' }}" style="height: 100%;">
+                  <div class="me-2 fs-5 d-flex align-items-center">
+                    {% if is_done %}
+                      <i class="bi bi-check-circle-fill text-success"></i>
+                    {% else %}
+                      <i class="bi bi-circle text-muted"></i>
+                    {% endif %}
+                  </div>
+                  <span class="fw-semibold text-truncate text-white small" style="max-width: calc(100% - 28px);" title="{{ h.get('Habit','') }}">{{ h.get('Habit','') }}</span>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="p-4 text-center">
+              <i class="bi bi-calendar-x text-muted fs-2"></i>
+              <p class="text-muted mt-2 mb-0">No habits tracked.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Action Shortcuts -->
+<div class="row g-3 mt-3 mb-4">
+  <div class="col-6">
+    <a href="/tasks" class="btn btn-warm w-100 py-3 rounded-4 shadow-sm"><i class="bi bi-plus-circle me-2"></i> Quick Task</a>
+  </div>
+  <div class="col-6">
+    <a href="/schedule" class="btn btn-outline-warm w-100 py-3 rounded-4 shadow-sm"><i class="bi bi-calendar-week me-2"></i> Plan Today</a>
+  </div>
+</div>
+
+<!-- Add Event Modal -->
+<div class="modal fade" id="addEventModal" tabindex="-1" aria-labelledby="addEventModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="addEventModalLabel"><i class="bi bi-calendar-plus text-primary me-2"></i> Add Calendar Event</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="POST" action="/reminders">
+        <!-- Redirect target back to dashboard -->
+        <input type="hidden" name="next" value="/">
+        <div class="modal-body text-white">
+          <div class="mb-3">
+            <label for="modalItem" class="form-label">Event/Task Description</label>
+            <input type="text" name="item" id="modalItem" class="form-control" placeholder="What to do? (e.g. Project presentation)" required>
+          </div>
+          <div class="mb-3">
+            <label for="modalType" class="form-label">Event Category</label>
+            <select name="type" id="modalType" class="form-select w-100">
+              <option value="Event" selected>Event 📅</option>
+              <option value="Task">Task 📝</option>
+              <option value="Reminder">Reminder 🔔</option>
+              <option value="Meeting">Meeting 👥</option>
+              <option value="Exam">Exam 📝</option>
+              <option value="General">General 📌</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="modalDueDate" class="form-label">Due Date</label>
+            <input type="date" name="due_date" id="modalDueDate" class="form-control" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-warm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-warm fw-bold">Save Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Load Database Elements into JavaScript variables safely -->
+<script>
+  const allReminders = {{ reminders|tojson|safe if reminders else '[]' }};
+  const allExams = {{ exams|tojson|safe if exams else '[]' }};
+</script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    // 1. Live Date display
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    const formatted = new Date().toLocaleDateString('en-US', options);
+    document.getElementById('liveDate').innerText = formatted;
+
+    // 2. Interactive Calendar engine
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth(); // 0-11
+    
+    const monthNames = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+    
+    const calendarMonthYear = document.getElementById("calendarMonthYear");
+    const calendarDays = document.getElementById("calendarDays");
+    const selectedDayEvents = document.getElementById("selectedDayEvents");
+    const selectedDateLabel = document.getElementById("selectedDateLabel");
+    const selectedDayEventsList = document.getElementById("selectedDayEventsList");
+    const addEventBtn = document.getElementById("addEventBtn");
+    const modalDueDate = document.getElementById("modalDueDate");
+    
+    let selectedDateStr = "";
+
+    function renderCalendar(year, month) {
+      calendarDays.innerHTML = "";
+      calendarMonthYear.innerText = `${monthNames[month]} ${year}`;
+      
+      const firstDayIndex = new Date(year, month, 1).getDay(); // Day of week (0-6, Sun=0)
+      // Convert to Mon=0, Sun=6
+      const firstDay = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
+      
+      const lastDay = new Date(year, month + 1, 0).getDate(); // Number of days in current month
+      const prevLastDay = new Date(year, month, 0).getDate(); // Number of days in previous month
+      
+      // Render previous month's trailing days
+      for (let i = firstDay; i > 0; i--) {
+        const d = prevLastDay - i + 1;
+        const cell = createDayCell(year, month - 1, d, true);
+        calendarDays.appendChild(cell);
+      }
+      
+      // Render current month's days
+      for (let d = 1; d <= lastDay; d++) {
+        const cell = createDayCell(year, month, d, false);
+        calendarDays.appendChild(cell);
+      }
+      
+      // Render next month's leading days to fill grid row
+      const totalCells = firstDay + lastDay;
+      const remainingCells = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+      for (let d = 1; d <= remainingCells; d++) {
+        const cell = createDayCell(year, month + 1, d, true);
+        calendarDays.appendChild(cell);
+      }
+    }
+
+    function createDayCell(year, month, day, isOtherMonth) {
+      const date = new Date(year, month, day);
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      const dateStr = `${y}-${m}-${d}`;
+      
+      const cell = document.createElement("div");
+      cell.className = "calendar-day-cell position-relative d-flex flex-column align-items-center justify-content-center py-2";
+      cell.style.height = "48px";
+      cell.style.cursor = "pointer";
+      cell.style.borderRadius = "8px";
+      cell.style.fontSize = "0.9rem";
+      cell.setAttribute("data-date", dateStr);
+      
+      if (isOtherMonth) {
+        cell.classList.add("other-month");
+      }
+      
+      // Check if Today
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      if (dateStr === todayStr) {
+        cell.classList.add("today");
+      }
+      
+      const span = document.createElement("span");
+      span.className = "day-number";
+      span.innerText = day;
+      cell.appendChild(span);
+      
+      // Dots container for events
+      const dotsContainer = document.createElement("div");
+      dotsContainer.className = "d-flex gap-1 justify-content-center position-absolute w-100";
+      dotsContainer.style.bottom = "4px";
+      
+      let hasReminders = false;
+      let hasExams = false;
+      
+      // Check Reminders (pending)
+      allReminders.forEach(r => {
+        if (r["Due Date"] === dateStr && String(r["Status"]).trim().toLowerCase() !== "completed") {
+          hasReminders = true;
+        }
+      });
+      
+      // Check Exams
+      allExams.forEach(e => {
+        if (e["Date"] === dateStr) {
+          hasExams = true;
+        }
+      });
+      
+      if (hasReminders) {
+        const dot = document.createElement("span");
+        dot.className = "calendar-dot dot-reminder";
+        dotsContainer.appendChild(dot);
+      }
+      if (hasExams) {
+        const dot = document.createElement("span");
+        dot.className = "calendar-dot dot-exam";
+        dotsContainer.appendChild(dot);
+      }
+      
+      cell.appendChild(dotsContainer);
+      
+      // Day click event handler
+      cell.addEventListener("click", function() {
+        document.querySelectorAll(".calendar-day-cell").forEach(c => c.classList.remove("selected"));
+        cell.classList.add("selected");
+        selectedDateStr = dateStr;
+        
+        showDayEvents(dateStr);
+      });
+      
+      return cell;
+    }
+
+    function showDayEvents(dateStr) {
+      selectedDayEvents.classList.remove("d-none");
+      
+      const parts = dateStr.split("-");
+      const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+      const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      selectedDateLabel.innerText = `Agenda for ${dateObj.toLocaleDateString('en-US', dateOptions)}`;
+      
+      selectedDayEventsList.innerHTML = "";
+      
+      const dayReminders = allReminders.filter(r => r["Due Date"] === dateStr && String(r["Status"]).trim().toLowerCase() !== "completed");
+      const dayExams = allExams.filter(e => e["Date"] === dateStr);
+      
+      if (dayReminders.length === 0 && dayExams.length === 0) {
+        selectedDayEventsList.innerHTML = '<div class="text-muted py-2 small"><i class="bi bi-info-circle me-1"></i> No events or reminders scheduled for this date.</div>';
+        return;
+      }
+      
+      // Render exams
+      dayExams.forEach(e => {
+        const div = document.createElement("div");
+        div.className = "p-2.5 mb-2 rounded border border-danger border-opacity-20 d-flex justify-content-between align-items-center";
+        div.style.backgroundColor = "rgba(239, 68, 68, 0.08)";
+        div.innerHTML = `
+          <div>
+            <span class="badge bg-danger text-white me-2" style="font-size: 0.65rem;">EXAM</span>
+            <strong class="text-white small">${e["Subject"]}</strong>
+            ${e["Notes"] ? `<div class="text-muted small mt-1" style="font-size: 0.72rem;"><i class="bi bi-card-text me-1"></i>${e["Notes"]}</div>` : ''}
+          </div>
+        `;
+        selectedDayEventsList.appendChild(div);
+      });
+      
+      // Render reminders
+      dayReminders.forEach(r => {
+        const div = document.createElement("div");
+        div.className = "p-2.5 mb-2 rounded border border-warning border-opacity-20 d-flex justify-content-between align-items-center";
+        div.style.backgroundColor = "rgba(245, 158, 11, 0.08)";
+        div.innerHTML = `
+          <div>
+            <span class="badge bg-warning text-dark me-2" style="font-size: 0.65rem;">${r["Type"] || 'General'}</span>
+            <span class="text-white fw-semibold small">${r["Item"]}</span>
+          </div>
+          <span class="badge bg-secondary text-white" style="font-size: 0.65rem;">Pending</span>
+        `;
+        selectedDayEventsList.appendChild(div);
+      });
+    }
+
+    // Prev / Next Month
+    document.getElementById("prevMonth").addEventListener("click", function() {
+      currentMonth--;
+      if (currentMonth < 0) {
+        currentMonth = 11;
+        currentYear--;
+      }
+      renderCalendar(currentYear, currentMonth);
+      selectedDayEvents.classList.add("d-none");
+    });
+
+    document.getElementById("nextMonth").addEventListener("click", function() {
+      currentMonth++;
+      if (currentMonth > 11) {
+        currentMonth = 0;
+        currentYear++;
+      }
+      renderCalendar(currentYear, currentMonth);
+      selectedDayEvents.classList.add("d-none");
+    });
+
+    // Add event modal launcher
+    addEventBtn.addEventListener("click", function() {
+      modalDueDate.value = selectedDateStr;
+      const addEventModal = new bootstrap.Modal(document.getElementById("addEventModal"));
+      addEventModal.show();
+    });
+
+    // Run calendar initial layout
+    renderCalendar(currentYear, currentMonth);
+  });
+</script>
+
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Tasks{% endblock %}
+{% block content %}
+
+<div class="row">
+  <div class="col-12 col-lg-7">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-check2-square text-primary me-2"></i> Today's Tasks</span>
+        <span class="badge bg-primary-light text-primary rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.75rem;">{{ tasks|length }} Total</span>
+      </div>
+      <div class="card-body-modern p-0">
+        {% if old_pending %}
+        <div class="bg-warning bg-opacity-10 border-bottom border-warning border-opacity-25 px-4 py-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="text-warning fw-semibold small"><i class="bi bi-exclamation-triangle-fill me-1"></i> {{ old_pending|length }} task(s) leftover from yesterday</span>
+            <div class="d-flex gap-1 ms-auto">
+              <a href="/tasks/keep-old" class="btn btn-sm btn-warm rounded-pill px-3 fw-bold" onclick="showLoading()"><i class="bi bi-check-lg me-1"></i> Keep All</a>
+              <a href="/tasks/remove-old" class="btn btn-sm btn-outline-light rounded-pill px-3 fw-bold" onclick="showLoading()"><i class="bi bi-x-lg me-1"></i> Discard</a>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        {% if tasks %}
+          <div class="list-group list-group-flush">
+            {% for t in tasks %}
+            {% set is_completed = t.get('Status','').strip() == 'Completed' %}
+            <div class="list-group-item d-flex align-items-center justify-content-between py-3 px-4 bg-transparent text-white border-0 border-bottom" style="transition: background-color 0.2s; border-color: var(--border-color) !important;">
+              <div class="d-flex align-items-center flex-grow-1" style="min-width: 0;">
+                <a href="/tasks/toggle/{{ loop.index0 }}" class="me-3 fs-4 text-decoration-none d-flex align-items-center" onclick="showLoading()">
+                  {% if is_completed %}
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                  {% else %}
+                    <i class="bi bi-circle text-muted-dim"></i>
+                  {% endif %}
+                </a>
+                <div class="flex-grow-1 me-3 text-truncate" style="min-width: 0;">
+                  <span class="fw-semibold text-wrap {% if is_completed %}text-decoration-line-through text-muted-dim{% else %}text-white{% endif %}" style="font-size: 0.95rem;">
+                    {{ t.get('Task','') }}
+                  </span>
+                </div>
+              </div>
+              <span class="badge bg-accent-light text-white border px-2 py-1.5 rounded-3 fw-bold flex-shrink-0" style="font-size: 0.75rem; border-color: var(--border-color) !important;"><i class="bi bi-clock me-1 text-primary"></i> {{ t.get('Time (HH:MM)','') }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="p-5 text-center">
+            <i class="bi bi-clipboard-x text-muted" style="font-size: 3rem;"></i>
+            <p class="text-muted mt-3 mb-0 fw-semibold">No tasks for today. Add one below!</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-plus-circle text-primary me-2"></i> Add Daily Task</span>
+      </div>
+      <div class="card-body-modern">
+        <form method="POST">
+          <div class="mb-3">
+            <label for="taskInput" class="form-label">Task Description</label>
+            <input type="text" name="task" id="taskInput" class="form-control" placeholder="What do you need to do?" required autofocus>
+          </div>
+          <div class="mb-4">
+            <label for="timeInput" class="form-label">Time Scheduled</label>
+            <input type="time" name="time" id="timeInput" class="form-control" value="12:00" required>
+          </div>
+          <button type="submit" class="btn btn-warm w-100 py-2.5 fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> Add Task</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

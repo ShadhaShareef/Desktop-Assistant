@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Exams{% endblock %}
+{% block content %}
+
+<div class="row">
+  <div class="col-12 col-lg-7">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-journal-bookmark text-primary me-2"></i> Exam Countdowns</span>
+        <span class="badge bg-primary-light text-primary rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.75rem;">{{ exams|length }} Scheduled</span>
+      </div>
+      <div class="card-body-modern">
+        {% if exams %}
+          <div class="row g-3">
+            {% for e in exams %}
+            {% set days_left = e.get('_remaining', 0) %}
+            
+            {% if days_left is not none %}
+              {% if days_left < 0 %}
+                {% set theme_card = "bg-accent-light border-secondary" %}
+                {% set text_color = "text-muted-dim" %}
+                {% set label_str = "Passed" %}
+              {% elif days_left < 3 %}
+                {% set theme_card = "bg-danger bg-opacity-25 border-danger" %}
+                {% set text_color = "text-danger" %}
+                {% set label_str = "Days Left" %}
+              {% elif days_left < 7 %}
+                {% set theme_card = "bg-warning bg-opacity-25 border-warning" %}
+                {% set text_color = "text-warning" %}
+                {% set label_str = "Days Left" %}
+              {% else %}
+                {% set theme_card = "bg-primary bg-opacity-25 border-primary" %}
+                {% set text_color = "text-primary" %}
+                {% set label_str = "Days Left" %}
+              {% endif %}
+            {% else %}
+              {% set theme_card = "bg-accent-light border-secondary" %}
+              {% set text_color = "text-muted-dim" %}
+              {% set label_str = "—" %}
+            {% endif %}
+            
+            <div class="col-12">
+              <div class="h-100 border p-3 position-relative {{ theme_card }}" style="border-radius: 14px; transition: transform 0.2s;">
+                <!-- Delete Button -->
+                <a href="/exams/delete/{{ loop.index0 }}" class="btn btn-sm btn-outline-danger border-0 rounded-circle position-absolute delete-confirm" data-item="this exam" style="top: 12px; right: 12px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                  <i class="bi bi-trash"></i>
+                </a>
+                
+                <div class="d-flex align-items-center">
+                  <!-- Countdown Badge -->
+                  <div class="text-center px-3 py-2 rounded-3 me-4 flex-shrink-0 d-flex flex-column align-items-center justify-content-center" 
+                       style="width: 80px; min-height: 80px; background-color: rgba(11, 15, 25, 0.6); border: 1px solid var(--border-color);">
+                    <div class="fw-bold fs-2 mb-0 {{ text_color }}" style="line-height: 1;">{{ days_left if days_left is not none else '—' }}</div>
+                    <small class="text-muted-dim fw-bold mt-1" style="font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.2px;">{{ label_str }}</small>
+                  </div>
+                  
+                  <!-- Info -->
+                  <div class="flex-grow-1 text-white text-truncate" style="min-width: 0;">
+                    <h5 class="fw-bold mb-1 text-truncate pe-4 text-white" style="font-size: 1.05rem;" title="{{ e.get('Subject','') }}">{{ e.get('Subject','') }}</h5>
+                    <div class="d-flex align-items-center mb-1 text-muted-dim small">
+                      <i class="bi bi-calendar-event me-1.5 text-primary"></i> {{ e.get('Date','') }}
+                    </div>
+                    {% if e.get('Notes','') %}
+                      <p class="mb-0 text-muted-dim small text-truncate pe-4"><i class="bi bi-card-text me-1.5 text-primary"></i> {{ e.get('Notes','') }}</p>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="p-5 text-center">
+            <i class="bi bi-calendar2-event text-muted" style="font-size: 3rem;"></i>
+            <p class="text-muted mt-3 mb-0 fw-semibold">No upcoming exams. Schedule one!</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-plus-circle text-primary me-2"></i> Add Exam</span>
+      </div>
+      <div class="card-body-modern">
+        <form method="POST">
+          <div class="mb-3">
+            <label for="subjectInput" class="form-label">Subject</label>
+            <input type="text" name="subject" id="subjectInput" class="form-control" placeholder="Subject (e.g. DSA Final)" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label for="dateInput" class="form-label">Exam Date</label>
+            <input type="date" name="date" id="dateInput" class="form-control" required>
+          </div>
+          <div class="mb-4">
+            <label for="notesInput" class="form-label">Notes (Optional)</label>
+            <input type="text" name="notes" id="notesInput" class="form-control" placeholder="Syllabus, room number, or items to bring...">
+          </div>
+          <button type="submit" class="btn btn-warm w-100 py-2.5 fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> Add Exam</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

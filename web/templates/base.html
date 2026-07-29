@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assistant - {% block title %}Dashboard{% endblock %}</title>
+  
+  <!-- CSS Library CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <!-- Modern Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* Midnight Obsidian & Indigo Glow Design Tokens */
+    :root {
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --bg-warm: #0b0f19;
+      --bg-card: #161b2c;
+      --text-dark: #ffffff;
+      --text-muted: #c8d0dc;
+      --text-muted-dim: #8a9bb5;
+      --accent-light: #1e293b;
+      --success: #10b981;
+      --success-light: rgba(16, 185, 129, 0.15);
+      --warning: #f59e0b;
+      --warning-light: rgba(245, 158, 11, 0.15);
+      --danger: #ef4444;
+      --danger-light: rgba(239, 68, 68, 0.15);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --indigo-glow: rgba(59, 130, 246, 0.15);
+      --cyan-highlight: #00e5ff;
+    }
+
+    /* Dark Mode Global Styles */
+    body {
+      background-color: var(--bg-warm);
+      color: var(--text-dark);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      padding-top: 75px;
+      padding-bottom: 90px;
+    }
+
+    h1, h2, h3, h4, h5, h6, .navbar-brand {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      color: var(--text-dark);
+    }
+
+    /* Custom Webkit Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-warm);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Navbar Desktop */
+    .navbar-desktop {
+      background: rgba(11, 15, 25, 0.95);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 30px rgba(0,0,0,0.25);
+      border-bottom: 1px solid var(--border-color);
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1020;
+      padding: 0.7rem 0;
+      transition: all 0.3s;
+    }
+    .navbar-desktop .navbar-brand {
+      color: #ffffff !important;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      font-size: 1.3rem;
+    }
+    .navbar-desktop .navbar-brand i {
+      color: var(--primary);
+      text-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    }
+    .navbar-desktop .nav-link {
+      color: var(--text-muted-dim) !important;
+      font-weight: 500;
+      font-size: 0.95rem;
+      padding: 0.5rem 1rem !important;
+      border-radius: 8px;
+      margin: 0 0.1rem;
+      transition: all 0.2s;
+    }
+    .navbar-desktop .nav-link:hover {
+      color: #ffffff !important;
+      background: rgba(255,255,255,0.05);
+    }
+    .navbar-desktop .nav-link.active {
+      color: #ffffff !important;
+      background: var(--primary) !important;
+      font-weight: 600;
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.35);
+    }
+
+    /* Navbar Mobile Bottom */
+    .navbar-mobile {
+      display: none;
+    }
+
+    /* Responsive Nav Rules */
+    @media (max-width: 991.98px) {
+      body {
+        padding-top: 20px;
+        padding-bottom: 95px;
+      }
+      .navbar-desktop {
+        display: none !important;
+      }
+      .navbar-mobile {
+        display: flex !important;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 1030;
+        background: rgba(11, 15, 25, 0.98);
+        backdrop-filter: blur(16px);
+        border-top: 1px solid var(--border-color);
+        padding: 0.4rem 0.25rem;
+        box-shadow: 0 -8px 32px rgba(0,0,0,0.3);
+        justify-content: space-around;
+      }
+      .navbar-mobile .nav-item {
+        text-align: center;
+        flex: 1;
+      }
+      .navbar-mobile .nav-link {
+        color: var(--text-muted-dim) !important;
+        font-size: 0.72rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 0.35rem 0 !important;
+        border-radius: 8px;
+        transition: all 0.2s;
+        text-decoration: none;
+      }
+      .navbar-mobile .nav-link i {
+        font-size: 1.35rem;
+        margin-bottom: 2px;
+        transition: transform 0.2s;
+      }
+      .navbar-mobile .nav-link:hover i {
+        transform: translateY(-2px);
+      }
+      .navbar-mobile .nav-link.active {
+        color: var(--primary) !important;
+        font-weight: 600;
+      }
+    }
+
+    @media (min-width: 992px) {
+      .navbar-desktop {
+        display: block !important;
+      }
+    }
+
+    /* More Menu Offcanvas Styles */
+    .offcanvas {
+      background-color: var(--bg-warm) !important;
+      color: var(--text-dark) !important;
+    }
+    .offcanvas-header {
+      border-bottom: 1px solid var(--border-color) !important;
+    }
+    .btn-close {
+      filter: invert(1);
+    }
+    .more-menu-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-decoration: none;
+      color: var(--text-dark);
+      padding: 12px;
+      border-radius: 16px;
+      transition: all 0.2s;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+    }
+    .more-menu-item:hover, .more-menu-item:active {
+      background-color: var(--accent-light);
+      transform: translateY(-2px);
+      border-color: var(--primary);
+    }
+    .more-menu-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      margin-bottom: 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+    .more-menu-text {
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    /* Custom colored light backgrounds */
+    .bg-success-light { background-color: rgba(16, 185, 129, 0.15) !important; }
+    .bg-warning-light { background-color: rgba(245, 158, 11, 0.15) !important; }
+    .bg-primary-light { background-color: rgba(59, 130, 246, 0.15) !important; }
+    .bg-danger-light { background-color: rgba(239, 68, 68, 0.15) !important; }
+    .bg-info-light { background-color: rgba(6, 182, 212, 0.15) !important; }
+    .bg-purple-light { background-color: rgba(139, 92, 246, 0.15) !important; }
+    .bg-accent-light { background-color: var(--accent-light) !important; }
+    
+    .text-purple { color: #a78bfa !important; }
+    .text-muted-dim { color: var(--text-muted-dim) !important; }
+    .text-success { color: #34d399 !important; }
+    .text-warning { color: #fbbf24 !important; }
+    .text-danger { color: #f87171 !important; }
+    .text-info { color: #22d3ee !important; }
+
+    /* Card styling */
+    .card-modern {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      transition: transform 0.2s, box-shadow 0.2s;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .card-modern:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(59, 130, 246, 0.08);
+    }
+    .card-header-modern {
+      background: transparent;
+      border-bottom: 1px solid var(--border-color);
+      padding: 18px 20px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-body-modern {
+      padding: 20px;
+    }
+
+    /* Buttons */
+    .btn-warm {
+      background-color: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 50px;
+      padding: 10px 24px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+      transition: all 0.2s;
+    }
+    .btn-warm:hover, .btn-warm:focus {
+      background-color: var(--primary-hover);
+      color: #ffffff;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+    }
+    .btn-outline-warm {
+      background-color: transparent;
+      color: var(--primary);
+      border: 2px solid var(--primary);
+      border-radius: 50px;
+      padding: 8px 22px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .btn-outline-warm:hover {
+      background-color: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    }
+
+    /* Forms */
+    .form-control {
+      border-radius: 10px;
+      border: 1.5px solid var(--border-color);
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+      background-color: #0b0f19;
+      color: #ffffff;
+    }
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+      background-color: #0b0f19;
+      color: #ffffff;
+    }
+    .form-control::placeholder {
+      color: #4b5563;
+    }
+    .form-select {
+      border-radius: 10px;
+      border: 1.5px solid var(--border-color);
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+      background-color: #0b0f19;
+      color: #ffffff;
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    }
+    .form-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+      background-color: #0b0f19;
+      color: #ffffff;
+    }
+
+    /* Loading Overlay */
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(11, 15, 25, 0.85);
+      backdrop-filter: blur(5px);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s;
+    }
+    .loading-overlay p {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.1rem;
+    }
+
+    /* Custom Checkboxes */
+    .custom-check-wrapper {
+      position: relative;
+      cursor: pointer;
+    }
+    .custom-check-input {
+      position: absolute;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .custom-checkmark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      margin-right: 10px;
+      transition: all 0.2s;
+      background: var(--bg-card);
+    }
+    .custom-checkmark i {
+      font-size: 14px;
+      color: #fff;
+      display: none;
+    }
+    .custom-check-input:checked ~ .custom-checkmark {
+      background-color: var(--success);
+      border-color: var(--success);
+    }
+    .custom-check-input:checked ~ .custom-checkmark i {
+      display: block;
+    }
+
+    /* Table styles */
+    .table {
+      --bs-table-color: var(--text-dark) !important;
+      --bs-table-bg: transparent !important;
+      --bs-table-hover-bg: rgba(255,255,255,0.03) !important;
+      --bs-table-striped-bg: rgba(255,255,255,0.02) !important;
+      --bs-table-border-color: var(--border-color) !important;
+      margin-bottom: 0;
+    }
+    .table > :not(caption) > * > * {
+      background-color: transparent !important;
+      border-bottom-color: var(--border-color) !important;
+    }
+    .table-modern {
+      margin-bottom: 0;
+    }
+    .table-modern th {
+      border-bottom: 2px solid var(--border-color) !important;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 12px 16px;
+    }
+    .table-modern td {
+      padding: 14px 16px;
+      vertical-align: middle;
+      border-bottom: 1px solid var(--border-color) !important;
+      color: var(--text-dark);
+    }
+    .bg-light {
+      background-color: #1e293b !important;
+    }
+    .table-modern tr:hover {
+      background-color: rgba(255, 255, 255, 0.02) !important;
+    }
+    .list-group-item {
+      color: var(--text-dark) !important;
+    }
+    .list-group-item a {
+      color: var(--text-dark) !important;
+    }
+
+    /* List group overrides for dark mode */
+    .list-group-item {
+      color: var(--text-dark) !important;
+    }
+    .list-group-item a {
+      color: var(--text-dark) !important;
+    }
+
+    /* Card overrides for dark mode */
+    .card {
+      background-color: var(--bg-card) !important;
+      color: var(--text-dark) !important;
+    }
+
+    /* Accordion Overrides for Dark Mode contrast */
+    .accordion-item {
+      background-color: transparent !important;
+      border-color: var(--border-color) !important;
+    }
+    .accordion-button {
+      background-color: transparent !important;
+      color: var(--text-dark) !important;
+    }
+    .accordion-button:not(.collapsed) {
+      background-color: var(--accent-light) !important;
+      color: var(--primary) !important;
+      box-shadow: none !important;
+    }
+    .accordion-button::after {
+      filter: invert(1);
+    }
+
+    /* Modal Overrides for Dark Mode contrast */
+    .modal-content {
+      background-color: var(--bg-card) !important;
+      color: var(--text-dark) !important;
+      border: 1px solid var(--border-color) !important;
+      border-radius: 16px !important;
+    }
+    .modal-header {
+      border-bottom: 1px solid var(--border-color) !important;
+    }
+    .modal-footer {
+      border-top: 1px solid var(--border-color) !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Desktop Top Nav -->
+  <nav class="navbar navbar-desktop navbar-expand-lg navbar-dark">
+    <div class="container">
+      <a class="navbar-brand" href="/"><i class="bi bi-magic"></i> Assistant</a>
+      <div class="collapse navbar-collapse" id="navMenu">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link{% if request.path == '/' %} active{% endif %}" href="/"><i class="bi bi-grid"></i> Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/tasks' %} active{% endif %}" href="/tasks"><i class="bi bi-check2-square"></i> Tasks</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/reminders' %} active{% endif %}" href="/reminders"><i class="bi bi-bell"></i> Reminders</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/prayers' %} active{% endif %}" href="/prayers"><i class="bi bi-moon-stars"></i> Prayers</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/goals' %} active{% endif %}" href="/goals"><i class="bi bi-trophy"></i> Goals</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/chat' %} active{% endif %}" href="/chat"><i class="bi bi-chat-dots"></i> Chat</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/schedule' %} active{% endif %}" href="/schedule"><i class="bi bi-clock-history"></i> Schedule</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/weekly' %} active{% endif %}" href="/weekly"><i class="bi bi-calendar3"></i> Weekly</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/habits' %} active{% endif %}" href="/habits"><i class="bi bi-calendar2-check"></i> Habits</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/exams' %} active{% endif %}" href="/exams"><i class="bi bi-journal-bookmark"></i> Exams</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="navbar-mobile">
+    <div class="nav-item">
+      <a class="nav-link{% if request.path == '/' %} active{% endif %}" href="/">
+        <i class="bi {% if request.path == '/' %}bi-grid-fill{% else %}bi-grid{% endif %}"></i>
+        <span>Home</span>
+      </a>
+    </div>
+    <div class="nav-item">
+      <a class="nav-link{% if request.path == '/tasks' %} active{% endif %}" href="/tasks">
+        <i class="bi {% if request.path == '/tasks' %}bi-check2-square-fill{% else %}bi-check2-square{% endif %}"></i>
+        <span>Tasks</span>
+      </a>
+    </div>
+    <div class="nav-item">
+      <a class="nav-link{% if request.path == '/chat' %} active{% endif %}" href="/chat">
+        <i class="bi {% if request.path == '/chat' %}bi-chat-dots-fill{% else %}bi-chat-dots{% endif %}"></i>
+        <span>Chat</span>
+      </a>
+    </div>
+    <div class="nav-item">
+      <a class="nav-link{% if request.path == '/reminders' %} active{% endif %}" href="/reminders">
+        <i class="bi {% if request.path == '/reminders' %}bi-bell-fill{% else %}bi-bell{% endif %}"></i>
+        <span>Alerts</span>
+      </a>
+    </div>
+    <div class="nav-item">
+      <a class="nav-link" href="#" data-bs-toggle="offcanvas" data-bs-target="#moreMenuOffcanvas" aria-controls="moreMenuOffcanvas">
+        <i class="bi bi-grid-3x3-gap"></i>
+        <span>More</span>
+      </a>
+    </div>
+  </nav>
+
+  <!-- Mobile More Menu Offcanvas Bottom Sheet -->
+  <div class="offcanvas offcanvas-bottom rounded-top-4" tabindex="-1" id="moreMenuOffcanvas" aria-labelledby="moreMenuLabel" style="height: auto; max-height: 80%; border-top: 1px solid var(--border-color);">
+    <div class="offcanvas-header border-bottom py-3">
+      <h5 class="offcanvas-title" id="moreMenuLabel" style="font-weight: 800; font-size: 1.15rem;"><i class="bi bi-grid-3x3-gap-fill text-primary"></i> Companion Tools</h5>
+      <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body py-4">
+      <div class="row g-3 text-center">
+        <div class="col-4">
+          <a href="/prayers" class="more-menu-item">
+            <div class="more-menu-icon bg-success-light"><i class="bi bi-moon-stars text-success"></i></div>
+            <div class="more-menu-text">Prayers</div>
+          </a>
+        </div>
+        <div class="col-4">
+          <a href="/goals" class="more-menu-item">
+            <div class="more-menu-icon bg-warning-light"><i class="bi bi-trophy text-warning"></i></div>
+            <div class="more-menu-text">Goals</div>
+          </a>
+        </div>
+        <div class="col-4">
+          <a href="/habits" class="more-menu-item">
+            <div class="more-menu-icon bg-primary-light"><i class="bi bi-calendar2-check text-primary"></i></div>
+            <div class="more-menu-text">Habits</div>
+          </a>
+        </div>
+        <div class="col-4">
+          <a href="/exams" class="more-menu-item">
+            <div class="more-menu-icon bg-danger-light"><i class="bi bi-journal-bookmark text-danger"></i></div>
+            <div class="more-menu-text">Exams</div>
+          </a>
+        </div>
+        <div class="col-4">
+          <a href="/schedule" class="more-menu-item">
+            <div class="more-menu-icon bg-info-light"><i class="bi bi-clock-history text-info"></i></div>
+            <div class="more-menu-text">Daily Plan</div>
+          </a>
+        </div>
+        <div class="col-4">
+          <a href="/weekly" class="more-menu-item">
+            <div class="more-menu-icon bg-purple-light"><i class="bi bi-calendar3 text-purple"></i></div>
+            <div class="more-menu-text">Weekly Plan</div>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Loading Spinner Overlay -->
+  <div id="loadingOverlay" class="loading-overlay d-none">
+    <div class="text-center text-white">
+      <div class="spinner-border text-warm" role="status" style="width: 3rem; height: 3rem; color: var(--primary) !important;">
+        <span class="visually-hidden">Loading...</span>
+      </div>
+      <p class="mt-3 fw-bold">Syncing with Assistant...</p>
+    </div>
+  </div>
+
+  <div class="container py-3">
+    {% block content %}{% endblock %}
+  </div>
+
+  <!-- JS Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- SweetAlert2 Toast Configurations & Flash Messages Interceptor -->
+  <script>
+    const Toast = Swal.mixin({
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 3500,
+      timerProgressBar: true,
+      background: '#161b2c',
+      color: '#ffffff',
+      didOpen: (toast) => {
+        toast.addEventListener('mouseenter', Swal.stopTimer)
+        toast.addEventListener('mouseleave', Swal.resumeTimer)
+      }
+    });
+
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      Toast.fire({
+        icon: '{{ "success" if category == "success" else "error" if category == "danger" else "info" }}',
+        title: '{{ message }}'
+      });
+    {% endfor %}
+
+    // Page loader control
+    function showLoading() {
+      document.getElementById('loadingOverlay').classList.remove('d-none');
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      // Auto loading overlay on form submits
+      const forms = document.querySelectorAll('form');
+      forms.forEach(form => {
+        form.addEventListener('submit', function() {
+          showLoading();
+        });
+      });
+
+      // Global SweetAlert Deletion Confirmations
+      document.addEventListener('click', function(e) {
+        const deleteBtn = e.target.closest('.delete-confirm');
+        if (deleteBtn) {
+          e.preventDefault();
+          const url = deleteBtn.getAttribute('href');
+          const itemText = deleteBtn.getAttribute('data-item') || 'this item';
+          Swal.fire({
+            title: 'Are you sure?',
+            text: `Do you want to delete ${itemText}? This cannot be undone.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#475569',
+            confirmButtonText: 'Yes, delete it!',
+            cancelButtonText: 'Cancel',
+            background: '#161b2c',
+            color: '#ffffff'
+          }).then((result) => {
+            if (result.isConfirmed) {
+              showLoading();
+              window.location.href = url;
+            }
+          });
+        }
+      });
+    });
+  </script>
+</body>
+</html>

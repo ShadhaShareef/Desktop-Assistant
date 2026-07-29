@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Prayers{% endblock %}
+{% block content %}
+
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-moon-stars text-success me-2"></i> Today's Salah Tracker</span>
+        <!-- Calculate Done count in Jinja safely -->
+        {% set done_count = namespace(value=0) %}
+        {% for p in prayers %}
+          {% if p.get('Status','').strip() == 'Done' %}
+            {% set done_count.value = done_count.value + 1 %}
+          {% endif %}
+        {% endfor %}
+        <span class="badge bg-success-light text-success rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.75rem;">{{ done_count.value }}/5 Done</span>
+      </div>
+      <div class="card-body-modern">
+        <!-- Visual Timeline Container -->
+        <div class="position-relative ps-4 py-2">
+          <!-- Dotted Line Background -->
+          <div class="position-absolute start-0 top-0 bottom-0 border-start border-2 border-dashed" style="left: 11px !important; border-color: var(--border-color) !important; border-style: dashed !important;"></div>
+          
+          {% for p in prayers %}
+          {% set is_done = p.get('Status','').strip() == 'Done' %}
+          
+          <div class="position-relative mb-4 pb-2 d-flex justify-content-between align-items-center">
+            <!-- Node Marker -->
+            <div class="position-absolute rounded-circle d-flex align-items-center justify-content-center" 
+                 style="left: -37px; width: 24px; height: 24px; z-index: 2; 
+                        border: 2px solid {% if is_done %}var(--success){% else %}var(--primary){% endif %};
+                        background-color: {% if is_done %}var(--success){% else %}var(--bg-card){% endif %};">
+              {% if is_done %}
+                <i class="bi bi-check-lg text-white" style="font-size: 12px; line-height: 1;"></i>
+              {% else %}
+                <div class="bg-primary rounded-circle" style="width: 8px; height: 8px; box-shadow: 0 0 8px var(--primary);"></div>
+              {% endif %}
+            </div>
+            
+            <div class="ms-3 flex-grow-1" style="min-width: 0;">
+              <div class="d-flex align-items-center flex-wrap gap-2">
+                <h6 class="mb-0 fw-bold {% if is_done %}text-muted-dim text-decoration-line-through{% else %}text-white{% endif %}" style="font-size: 0.95rem;">
+                  {{ p.get('Prayer','') }}
+                </h6>
+                <span class="badge bg-accent-light text-white border px-2 py-0.5 rounded-3 fw-bold" style="font-size: 0.65rem; border-color: var(--border-color) !important;">
+                  {{ p.get('Time','') }}
+                </span>
+              </div>
+              <small class="text-muted-dim" style="font-size: 0.8rem;">
+                {% if is_done %}
+                  Completed today
+                {% else %}
+                  Pending completion
+                {% endif %}
+              </small>
+            </div>
+            
+            <div class="flex-shrink-0 ms-2">
+              {% if not is_done %}
+                <a href="/prayers/done/{{ loop.index0 }}" class="btn btn-sm btn-warm rounded-pill px-3 py-1.5 fw-bold" onclick="showLoading()">
+                  <i class="bi bi-check-lg me-1"></i> Done
+                </a>
+              {% else %}
+                <span class="badge bg-success-light text-success fw-bold px-3 py-2 rounded-3" style="font-size: 0.75rem;"><i class="bi bi-check2-all me-1"></i> Done</span>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

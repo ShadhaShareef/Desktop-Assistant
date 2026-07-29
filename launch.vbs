@@ -1,0 +1,1 @@
+CreateObject("Wscript.Shell").Run "C:\Users\User\Projects\assistant\launch.bat", 0, False

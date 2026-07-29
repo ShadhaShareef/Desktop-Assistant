@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Reminders{% endblock %}
+{% block content %}
+
+{% set today_str = now.strftime('%Y-%m-%d') %}
+
+<div class="row">
+  <div class="col-12 col-lg-7">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-bell text-primary me-2"></i> Reminders</span>
+        <span class="badge bg-primary-light text-primary rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.75rem;">{{ reminders|length }} Total</span>
+      </div>
+      <div class="card-body-modern p-0">
+        {% if reminders %}
+          <div class="list-group list-group-flush">
+            {% for r in reminders %}
+            {% set due = r.get('Due Date','').strip() %}
+            {% set is_completed = r.get('Status','').strip().lower() == 'completed' %}
+            {% set is_overdue = not is_completed and due and due < today_str %}
+            {% set is_today = not is_completed and due == today_str %}
+            
+            {% if is_completed %}
+              {% set row_bg = "bg-accent-light text-muted-dim" %}
+              {% set badge_class = "bg-secondary text-white" %}
+              {% set badge_text = "Completed" %}
+            {% elif is_overdue %}
+              {% set row_bg = "bg-danger bg-opacity-10 text-danger" %}
+              {% set badge_class = "bg-danger text-white animate-pulse" %}
+              {% set badge_text = "Overdue" %}
+            {% elif is_today %}
+              {% set row_bg = "bg-warning bg-opacity-10 text-warning" %}
+              {% set badge_class = "bg-warning text-dark" %}
+              {% set badge_text = "Today" %}
+            {% else %}
+              {% set row_bg = "bg-transparent text-white" %}
+              {% set badge_class = "bg-primary text-white" %}
+              {% set badge_text = "Upcoming" %}
+            {% endif %}
+            
+            <div class="list-group-item d-flex align-items-center justify-content-between py-3 px-4 border-0 border-bottom {{ row_bg }}" style="transition: background-color 0.2s; border-color: var(--border-color) !important;">
+              <div class="d-flex align-items-center flex-grow-1" style="min-width: 0;">
+                <a href="/reminders/toggle/{{ loop.index0 }}" class="me-3 fs-4 text-decoration-none d-flex align-items-center" onclick="showLoading()">
+                  {% if is_completed %}
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                  {% else %}
+                    <i class="bi bi-circle text-muted-dim"></i>
+                  {% endif %}
+                </a>
+                <div class="flex-grow-1 me-3 text-truncate" style="min-width: 0;">
+                  <span class="fw-semibold text-wrap {% if is_completed %}text-decoration-line-through text-muted-dim{% else %}text-white{% endif %}" style="font-size: 0.95rem;">
+                    {{ r.get('Item','') }}
+                  </span>
+                  <div class="d-flex align-items-center mt-1">
+                    <span class="badge bg-accent-light text-white border px-2 py-0.5 rounded-3 fw-bold me-2" style="font-size: 0.65rem; border-color: var(--border-color) !important;">
+                      {{ r.get('Type','General') }}
+                    </span>
+                    <span class="text-muted-dim small" style="font-size: 0.75rem;"><i class="bi bi-calendar-event me-1 text-primary"></i>{{ due }}</span>
+                  </div>
+                </div>
+              </div>
+              <span class="badge {{ badge_class }} fw-bold px-2 py-1 rounded-3" style="font-size: 0.7rem;">{{ badge_text }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="p-5 text-center">
+            <i class="bi bi-bell-slash text-muted" style="font-size: 3rem;"></i>
+            <p class="text-muted mt-3 mb-0 fw-semibold">No reminders found. Add one below!</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-plus-circle text-primary me-2"></i> Add Reminder</span>
+      </div>
+      <div class="card-body-modern">
+        <form method="POST">
+          <div class="mb-3">
+            <label for="itemInput" class="form-label">Reminder Item</label>
+            <input type="text" name="item" id="itemInput" class="form-control" placeholder="What do you need to remember?" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label for="typeInput" class="form-label">Reminder Type</label>
+            <input type="text" name="type" id="typeInput" class="form-control" placeholder="Type (e.g. Test, Assignment, Event)" value="General" required>
+          </div>
+          <div class="mb-4">
+            <label for="dateInput" class="form-label">Due Date</label>
+            <input type="date" name="due_date" id="dateInput" class="form-control" required>
+          </div>
+          <button type="submit" class="btn btn-warm w-100 py-2.5 fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> Add Reminder</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
