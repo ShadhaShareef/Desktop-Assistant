@@ -2,6 +2,17 @@
 {% block title %}Daily Schedule{% endblock %}
 {% block content %}
 
+<style>
+  .bullet-success { border-color: var(--success) !important; }
+  .bullet-success .bullet-dot { background-color: var(--success); box-shadow: 0 0 6px var(--success); }
+  .bullet-info { border-color: var(--text-info) !important; }
+  .bullet-info .bullet-dot { background-color: var(--text-info); box-shadow: 0 0 6px var(--text-info); }
+  .bullet-warning { border-color: var(--warning) !important; }
+  .bullet-warning .bullet-dot { background-color: var(--warning); box-shadow: 0 0 6px var(--warning); }
+  .bullet-primary { border-color: var(--primary) !important; }
+  .bullet-primary .bullet-dot { background-color: var(--primary); box-shadow: 0 0 6px var(--primary); }
+</style>
+
 <div class="row justify-content-center">
   <div class="col-12 col-md-10 col-lg-8">
     
@@ -14,7 +25,10 @@
         <form method="POST">
           <div class="mb-3">
             <label for="userInput" class="form-label">Describe your day</label>
-            <textarea name="user_input" id="userInput" class="form-control" rows="4" placeholder="Describe your day: class timings, study blocks, gym schedule, or what you want to accomplish... Gemini will generate a custom schedule." required></textarea>
+            <div class="d-flex gap-2 align-items-start">
+              <textarea name="user_input" id="userInput" class="form-control" rows="4" placeholder="Describe your day: class timings, study blocks, gym schedule, or what you want to accomplish... Gemini will generate a custom schedule." required></textarea>
+              <button type="button" class="voice-btn mt-0" data-voice-target="userInput" title="Speak instead of typing"><i class="bi bi-mic"></i></button>
+            </div>
           </div>
           <button type="submit" class="btn btn-warm w-100 py-2.5 fw-bold"><i class="bi bi-magic me-1"></i> Generate Custom Schedule</button>
         </form>
@@ -39,23 +53,23 @@
           <!-- Determine Type Badges -->
           {% if 'class' in item_type or 'lecture' in item_type or 'school' in item_type or 'college' in item_type %}
             {% set badge_style = "bg-success-light text-success border border-success border-opacity-20" %}
-            {% set bullet_color = "var(--success)" %}
+            {% set bullet_class = "bullet-success" %}
           {% elif 'study' in item_type or 'learn' in item_type or 'code' in item_type or 'exam' in item_type %}
             {% set badge_style = "bg-info-light text-info border border-info border-opacity-20" %}
-            {% set bullet_color = "var(--text-info)" %}
+            {% set bullet_class = "bullet-info" %}
           {% elif 'reminder' in item_type or 'alert' in item_type or 'task' in item_type %}
             {% set badge_style = "bg-warning-light text-warning border border-warning border-opacity-20" %}
-            {% set bullet_color = "var(--warning)" %}
+            {% set bullet_class = "bullet-warning" %}
           {% else %}
             {% set badge_style = "bg-primary-light text-primary border border-primary border-opacity-20" %}
-            {% set bullet_color = "var(--primary)" %}
+            {% set bullet_class = "bullet-primary" %}
           {% endif %}
           
           <div class="position-relative mb-4 pb-1 d-flex justify-content-between align-items-center">
             <!-- Timeline Bullet -->
-            <div class="position-absolute rounded-circle bg-accent-light border border-2 d-flex align-items-center justify-content-center" 
-                 style="left: -37px; width: 18px; height: 18px; z-index: 2; border-color: {{ bullet_color }} !important;">
-              <div class="rounded-circle" style="width: 6px; height: 6px; background-color: {{ bullet_color }}; box-shadow: 0 0 6px {{ bullet_color }};"></div>
+            <div class="position-absolute rounded-circle bg-accent-light border border-2 d-flex align-items-center justify-content-center {{ bullet_class }}" 
+                 style="left: -37px; width: 18px; height: 18px; z-index: 2;">
+              <div class="rounded-circle bullet-dot" style="width: 6px; height: 6px;"></div>
             </div>
             
             <div class="ms-3 flex-grow-1" style="min-width: 0;">
@@ -65,17 +79,36 @@
               </div>
               <h6 class="mt-2 mb-0 fw-semibold text-white text-wrap" style="font-size: 0.95rem;">{{ item.get('task','') }}</h6>
             </div>
+
+            <div class="flex-shrink-0 ms-2 d-flex flex-column align-items-center">
+              <input type="checkbox" class="form-check-input" name="selected" value="{{ loop.index0 }}" checked
+                     style="accent-color: var(--primary); width: 19px; height: 19px; cursor: pointer;">
+              <small class="text-muted-dim" style="font-size: 0.6rem;">Add</small>
+            </div>
           </div>
           {% endfor %}
         </div>
 
         <!-- Approval Form -->
-        <form method="POST">
+        <form method="POST" id="scheduleApproveForm">
           <input type="hidden" name="schedule_json" value='{{ schedule|tojson }}'>
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <span class="text-muted small"><i class="bi bi-info-circle me-1"></i> Uncheck any item you don't want added to today's schedule.</span>
+            <button type="button" class="btn btn-sm btn-outline-warm px-3 fw-bold" onclick="selectAllSchedule(true)">Select All</button>
+            <button type="button" class="btn btn-sm btn-outline-warm px-3 fw-bold" onclick="selectAllSchedule(false)">Deselect All</button>
+          </div>
           <button type="submit" name="approve" value="1" class="btn btn-success w-100 py-3 rounded-4 fw-bold fs-6 shadow-sm" style="background-color: var(--success); border: none; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.25);">
-            <i class="bi bi-check2-circle me-1"></i> Approve & Save Tasks to Sheets
+            <i class="bi bi-check2-circle me-1"></i> Add Selected to Today's Tasks
           </button>
         </form>
+
+        <script>
+          function selectAllSchedule(checked) {
+            document.querySelectorAll('#scheduleApproveForm input[name="selected"]').forEach(function(cb) {
+              cb.checked = checked;
+            });
+          }
+        </script>
       </div>
     </div>
     {% endif %}

@@ -34,6 +34,7 @@
       --border-color: rgba(255, 255, 255, 0.08);
       --indigo-glow: rgba(59, 130, 246, 0.15);
       --cyan-highlight: #00e5ff;
+      --text-info: #22d3ee;
     }
 
     /* Dark Mode Global Styles */
@@ -599,10 +600,112 @@
     {% block content %}{% endblock %}
   </div>
 
+  <div id="flashData" class="d-none" data-flashes='{{ get_flashed_messages(with_categories=true)|tojson }}'></div>
+
+  <style>
+    .voice-btn {
+      border: 1px solid var(--border-color);
+      background: var(--accent-light);
+      color: var(--text-muted);
+      border-radius: 10px;
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .voice-btn:hover {
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .voice-btn.recording {
+      color: #ffffff;
+      background: var(--danger);
+      border-color: var(--danger);
+      animation: voice-pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes voice-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+  </style>
+
   <!-- JS Libraries -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    // Generic Voice-to-Text (Web Speech API)
+    let _recognition = null;
+    let _recordingTarget = null;
+
+    function toggleVoice(btn) {
+      const targetId = btn.getAttribute('data-voice-target');
+      const ta = document.getElementById(targetId);
+      if (!ta) return;
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        Swal.fire({ title: 'Voice input not supported', text: 'Use Chrome or Edge to enable voice input.', icon: 'warning', background: '#161b2c', color: '#ffffff' });
+        return;
+      }
+
+      if (_recordingTarget) {
+        _recognition.stop();
+        return;
+      }
+
+      _recordingTarget = targetId;
+      _recognition = new SR();
+      _recognition.continuous = true;
+      _recognition.interimResults = false;
+      _recognition.lang = 'en-US';
+
+      _recognition.onresult = (event) => {
+        let text = '';
+        for (let i = 0; i < event.results.length; i++) {
+          text += event.results[i][0].transcript;
+        }
+        const cur = document.getElementById(targetId);
+        if (cur) {
+          cur.value = (cur.value ? cur.value.replace(/\s+$/, '') + ' ' : '') + text.trim();
+          cur.focus();
+        }
+      };
+
+      _recognition.onend = () => {
+        if (_recordingTarget === targetId) {
+          _recordingTarget = null;
+          btn.classList.remove('recording');
+          btn.querySelector('i').className = 'bi bi-mic';
+        }
+      };
+
+      _recognition.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          Swal.fire({ title: 'Microphone access denied', text: 'Allow microphone access in your browser to use voice input.', icon: 'error', background: '#161b2c', color: '#ffffff' });
+        }
+        _recordingTarget = null;
+        btn.classList.remove('recording');
+        btn.querySelector('i').className = 'bi bi-mic';
+      };
+
+      try {
+        _recognition.start();
+        btn.classList.add('recording');
+        btn.querySelector('i').className = 'bi bi-mic-fill';
+      } catch (e) {}
+    }
+
+    document.addEventListener('click', function(e) {
+      const voiceBtn = e.target.closest('.voice-btn');
+      if (voiceBtn) toggleVoice(voiceBtn);
+    });
+  </script>
 
   <!-- SweetAlert2 Toast Configurations & Flash Messages Interceptor -->
   <script>
@@ -620,12 +723,11 @@
       }
     });
 
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-      Toast.fire({
-        icon: '{{ "success" if category == "success" else "error" if category == "danger" else "info" }}',
-        title: '{{ message }}'
-      });
-    {% endfor %}
+    const flashData = JSON.parse(document.getElementById('flashData').getAttribute('data-flashes') || '[]');
+    flashData.forEach(function(f) {
+      const icon = f[0] === 'success' ? 'success' : f[0] === 'danger' ? 'error' : 'info';
+      Toast.fire({ icon: icon, title: f[1] });
+    });
 
     // Page loader control
     function showLoading() {

@@ -2,6 +2,17 @@
 {% block title %}Prayers{% endblock %}
 {% block content %}
 
+<style>
+  .node-done {
+    border: 2px solid var(--success);
+    background-color: var(--success);
+  }
+  .node-pending {
+    border: 2px solid var(--primary);
+    background-color: var(--bg-card);
+  }
+</style>
+
 <div class="row justify-content-center">
   <div class="col-12 col-md-8 col-lg-6">
     <div class="card-modern">
@@ -27,10 +38,8 @@
           
           <div class="position-relative mb-4 pb-2 d-flex justify-content-between align-items-center">
             <!-- Node Marker -->
-            <div class="position-absolute rounded-circle d-flex align-items-center justify-content-center" 
-                 style="left: -37px; width: 24px; height: 24px; z-index: 2; 
-                        border: 2px solid {% if is_done %}var(--success){% else %}var(--primary){% endif %};
-                        background-color: {% if is_done %}var(--success){% else %}var(--bg-card){% endif %};">
+            <div class="position-absolute rounded-circle d-flex align-items-center justify-content-center {{ 'node-done' if is_done else 'node-pending' }}" 
+                 style="left: -37px; width: 24px; height: 24px; z-index: 2;">
               {% if is_done %}
                 <i class="bi bi-check-lg text-white" style="font-size: 12px; line-height: 1;"></i>
               {% else %}

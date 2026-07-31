@@ -2,6 +2,19 @@
 {% block title %}Weekly Schedule{% endblock %}
 {% block content %}
 
+<style>
+  .bullet-success { border-color: var(--success) !important; }
+  .bullet-success .bullet-dot { background-color: var(--success); box-shadow: 0 0 6px var(--success); }
+  .bullet-info { border-color: var(--text-info) !important; }
+  .bullet-info .bullet-dot { background-color: var(--text-info); box-shadow: 0 0 6px var(--text-info); }
+  .bullet-warning { border-color: var(--warning) !important; }
+  .bullet-warning .bullet-dot { background-color: var(--warning); box-shadow: 0 0 6px var(--warning); }
+  .bullet-primary { border-color: var(--primary) !important; }
+  .bullet-primary .bullet-dot { background-color: var(--primary); box-shadow: 0 0 6px var(--primary); }
+  .day-today { background-color: var(--accent-light); color: var(--text-dark); box-shadow: none; }
+  .day-other { background-color: transparent; color: var(--text-dark); box-shadow: none; }
+</style>
+
 <div class="row justify-content-center">
   <div class="col-12 col-md-10 col-lg-8">
     
@@ -14,7 +27,10 @@
         <form method="POST">
           <div class="mb-3">
             <label for="userInput" class="form-label">Describe your week</label>
-            <textarea name="user_input" id="userInput" class="form-control" rows="4" placeholder="Describe your week: class schedules, exam deadlines, goals, or recurring activities... Gemini will build a structured Monday-Sunday plan." required></textarea>
+            <div class="d-flex gap-2 align-items-start">
+              <textarea name="user_input" id="userInput" class="form-control" rows="4" placeholder="Describe your week: class schedules, exam deadlines, goals, or recurring activities... Gemini will build a structured Monday-Sunday plan." required></textarea>
+              <button type="button" class="voice-btn mt-0" data-voice-target="userInput" title="Speak instead of typing"><i class="bi bi-mic"></i></button>
+            </div>
           </div>
           <button type="submit" class="btn btn-warm w-100 py-2.5 fw-bold"><i class="bi bi-magic me-1"></i> Generate Weekly Plan</button>
         </form>
@@ -37,11 +53,10 @@
           
           <div class="accordion-item bg-transparent" style="border-color: var(--border-color) !important;">
             <h2 class="accordion-header" id="heading-{{ loop.index0 }}">
-              <button class="accordion-button {% if not is_today %}collapsed{% endif %} fw-bold py-3 px-4" type="button" 
+              <button class="accordion-button {% if not is_today %}collapsed{% endif %} fw-bold py-3 px-4 {{ 'day-today' if is_today else 'day-other' }}" type="button" 
                       data-bs-toggle="collapse" data-bs-target="#collapse-{{ loop.index0 }}" 
                       aria-expanded="{% if is_today %}true{% else %}false{% endif %}" 
-                      aria-controls="collapse-{{ loop.index0 }}"
-                      style="background-color: {% if is_today %}var(--accent-light){% else %}transparent{% endif %}; color: var(--text-dark); box-shadow: none;">
+                      aria-controls="collapse-{{ loop.index0 }}">
                 <span>
                   <i class="bi bi-calendar-day me-2 {% if is_today %}text-success{% else %}text-primary{% endif %}"></i>
                   {{ day_name }}
@@ -64,23 +79,23 @@
                     
                     <!-- Determine bullet colors -->
                     {% if 'class' in item_type or 'lecture' in item_type or 'school' in item_type or 'college' in item_type %}
-                      {% set bullet_color = "var(--success)" %}
+                      {% set bullet_class = "bullet-success" %}
                       {% set badge_style = "bg-success bg-opacity-10 text-success border border-success border-opacity-10" %}
                     {% elif 'study' in item_type or 'learn' in item_type or 'code' in item_type or 'exam' in item_type %}
-                      {% set bullet_color = "var(--text-info)" %}
+                      {% set bullet_class = "bullet-info" %}
                       {% set badge_style = "bg-info bg-opacity-10 text-info border border-info border-opacity-10" %}
                     {% elif 'reminder' in item_type or 'alert' in item_type %}
-                      {% set bullet_color = "var(--warning)" %}
+                      {% set bullet_class = "bullet-warning" %}
                       {% set badge_style = "bg-warning bg-opacity-10 text-warning border border-warning border-opacity-10" %}
                     {% else %}
-                      {% set bullet_color = "var(--primary)" %}
+                      {% set bullet_class = "bullet-primary" %}
                       {% set badge_style = "bg-primary bg-opacity-10 text-primary border border-primary border-opacity-10" %}
                     {% endif %}
                     
                     <div class="position-relative mb-3 pb-1 d-flex justify-content-between align-items-center">
-                      <div class="position-absolute rounded-circle bg-accent-light border border-2 d-flex align-items-center justify-content-center" 
-                           style="left: -37px; width: 16px; height: 16px; z-index: 2; border-color: {{ bullet_color }} !important;">
-                        <div class="rounded-circle" style="width: 4px; height: 4px; background-color: {{ bullet_color }};"></div>
+                      <div class="position-absolute rounded-circle bg-accent-light border border-2 d-flex align-items-center justify-content-center {{ bullet_class }}" 
+                           style="left: -37px; width: 16px; height: 16px; z-index: 2;">
+                        <div class="rounded-circle bullet-dot" style="width: 4px; height: 4px;"></div>
                       </div>
                       
                       <div class="ms-3 flex-grow-1" style="min-width: 0;">
@@ -103,8 +118,14 @@
           {% endfor %}
         </div>
         
-        <div class="p-4 bg-accent-light border-top text-center" style="border-color: var(--border-color) !important;">
-          <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i> To save this plan, copy the tasks manually or use the <a href="/schedule" class="text-primary fw-bold text-decoration-none">Daily Planner</a>.</p>
+        <div class="p-4 bg-accent-light border-top" style="border-color: var(--border-color) !important;">
+          <form method="POST">
+            <input type="hidden" name="weekly_json" value='{{ weekly|tojson }}'>
+            <p class="text-muted small mb-3"><i class="bi bi-info-circle me-1"></i> This saves the entire weekly plan to your daily tasks with the day name attached (e.g. "[Monday] Study math").</p>
+            <button type="submit" name="approve" value="1" class="btn btn-success w-100 py-3 rounded-4 fw-bold fs-6 shadow-sm" style="background-color: var(--success); border: none; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.25);">
+              <i class="bi bi-check2-circle me-1"></i> Approve & Save Entire Weekly Plan
+            </button>
+          </form>
         </div>
       </div>
     </div>

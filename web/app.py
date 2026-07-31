@@ -433,13 +433,19 @@ def schedule():
             if schedule_json:
                 try:
                     items = json.loads(schedule_json)
-                    wb = get_workbook()
-                    daily = wb.worksheet("DailyTasks")
-                    for item in items:
-                        daily.append_row(["Pending", item.get("time", ""), item.get("task", "")])
-                    _ping(wb)
-                    _clear_cache("DailyTasks")
-                    flash("Schedule approved! Tasks added.", "success")
+                    selected = [int(i) for i in request.form.getlist("selected")]
+                    if selected:
+                        items = [items[i] for i in selected if 0 <= i < len(items)]
+                    if items:
+                        wb = get_workbook()
+                        daily = wb.worksheet("DailyTasks")
+                        for item in items:
+                            daily.append_row(["Pending", item.get("time", ""), item.get("task", "")])
+                        _ping(wb)
+                        _clear_cache("DailyTasks")
+                        flash(f"Schedule approved! {len(items)} item(s) added.", "success")
+                    else:
+                        flash("No items selected. Nothing was added.", "info")
                 except:
                     flash("Could not save schedule.", "danger")
             return redirect(url_for("schedule"))
@@ -454,6 +460,9 @@ def schedule():
                 f"Today is {today}.\nThe user's input: {user_input}\n\n"
                 f"Pending tasks: {tasks_list}\nUpcoming reminders: {rem_list}\n\n"
                 f"Build a daily schedule assigning tasks/reminders to specific time blocks.\n"
+                f"Class Timings(Mon-Fri): 09:00-16:15, dont schedule anything 30 minutes before or after. If there is any tasks ~5 minutes, add it during breaks between classes.\n"
+                f"Better to schedule around the prayer times. Add 15-20 minute break for prayers\n"
+                f"Go through the pending reminders one by one and include each as a 'reminder' type item in the schedule, then the user will decide which ones to keep.\n"
                 f"Respond ONLY with valid JSON. No markdown, no backticks.\n"
                 f"{{\"schedule\": [{{\"time\": \"09:00-10:30\", \"task\": \"...\", \"type\": \"class/study/task/reminder\"}}, ...], \"notes\": \"...\"}}"
             )
@@ -471,6 +480,28 @@ def schedule():
 def weekly():
     weekly_data = None
     if request.method == "POST":
+        if "approve" in request.form:
+            weekly_json = request.form.get("weekly_json", "")
+            if weekly_json:
+                try:
+                    plan = json.loads(weekly_json)
+                    wb = get_workbook()
+                    daily = wb.worksheet("DailyTasks")
+                    added = 0
+                    for day_entry in plan:
+                        day_name = day_entry.get("day", "").strip()
+                        for item in day_entry.get("schedule", []):
+                            task_text = item.get("task", "")
+                            if day_name:
+                                task_text = f"[{day_name}] {task_text}"
+                            daily.append_row(["Pending", item.get("time", ""), task_text])
+                            added += 1
+                    _ping(wb)
+                    _clear_cache("DailyTasks")
+                    flash(f"Weekly plan saved! {added} task(s) added.", "success")
+                except:
+                    flash("Could not save weekly plan.", "danger")
+            return redirect(url_for("weekly"))
         user_input = request.form.get("user_input", "").strip()
         if user_input:
             wb = get_workbook()

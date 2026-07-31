@@ -336,9 +336,14 @@
 </div>
 
 <!-- Load Database Elements into JavaScript variables safely -->
+<div id="appData" class="d-none"
+     data-reminders='{{ reminders|tojson if reminders else "[]" }}'
+     data-exams='{{ exams|tojson if exams else "[]" }}'></div>
+
 <script>
-  const allReminders = {{ reminders|tojson|safe if reminders else '[]' }};
-  const allExams = {{ exams|tojson|safe if exams else '[]' }};
+  const appDataEl = document.getElementById('appData');
+  const allReminders = JSON.parse(appDataEl.getAttribute('data-reminders') || '[]');
+  const allExams = JSON.parse(appDataEl.getAttribute('data-exams') || '[]');
 </script>
 
 <script>
