@@ -169,6 +169,42 @@
 </div>
 {% endif %}
 
+<!-- Prep Progress -->
+<div class="card-modern mt-4">
+  <div class="card-header-modern">
+    <span><i class="bi bi-mortarboard text-primary me-2"></i> GATE + Placement Prep</span>
+    <a href="/prep" class="btn btn-sm btn-outline-warm px-3">Open Roadmap</a>
+  </div>
+  <div class="card-body-modern">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <div class="text-center px-3 py-2 rounded-3" style="background-color: var(--accent-light); border: 1px solid var(--border-color); min-width: 110px;">
+        <div class="fw-bold fs-3 text-primary" style="line-height: 1;">{{ prep.overall }}%</div>
+        <small class="text-muted-dim fw-semibold" style="font-size: 0.7rem;">{{ prep.done }}/{{ prep.total }} topics</small>
+      </div>
+      <div class="flex-grow-1" style="min-width: 180px;">
+        <div class="progress" style="height: 10px; background-color: var(--border-color);">
+          <div class="progress-bar" role="progressbar" style="width: {{ prep.overall }}%; background-color: var(--primary);"></div>
+        </div>
+        <div class="d-flex justify-content-between mt-2 text-muted-dim small fw-semibold">
+          <span><i class="bi bi-fire me-1 text-warning"></i>{{ prep.streak }} day streak</span>
+          <span><i class="bi bi-code-slash me-1 text-success"></i>{{ prep.total_problems }} problems</span>
+          <span><i class="bi bi-clock-history me-1 text-info"></i>{{ prep.total_hours }}h studied</span>
+        </div>
+      </div>
+    </div>
+    {% if prep.recommended %}
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <small class="text-muted-dim fw-bold" style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.3px;">Focus next:</small>
+      {% for r in prep.recommended[:4] %}
+      <a href="/prep/topic/{{ r['_row'] }}/today" class="badge bg-accent-light text-white border fw-semibold text-decoration-none px-3 py-2 rounded-pill" style="border-color: var(--border-color) !important; font-size: 0.75rem;" title="Add to today's tasks">
+        <i class="bi bi-plus-circle me-1 text-primary"></i>{{ r.get('Topic','') }} <span class="text-muted-dim">· {{ r.get('Subject','') }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
 <!-- Calendar & Upcoming Agenda Layout Split -->
 <div class="row">
   <!-- Interactive Monthly Calendar (Left) -->

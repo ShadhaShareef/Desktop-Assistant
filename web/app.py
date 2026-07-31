@@ -4,7 +4,7 @@ import time
 import gspread
 from oauth2client.service_account import ServiceAccountCredentials
 from flask import Flask, render_template, request, redirect, url_for, flash
-from datetime import datetime
+from datetime import datetime, timedelta
 
 try:
     from dotenv import load_dotenv
@@ -119,6 +119,7 @@ def get_workbook():
     except:
         s = wb.add_worksheet("SystemConfig", rows=1, cols=1)
         s.update("A1", [["0"]])
+    _ensure_prep_tabs(wb)
     _wb_cache["wb"] = wb
     _wb_cache["expires"] = now + _WB_TTL
     return wb
@@ -228,6 +229,226 @@ def _context_habits(days_ahead=0):
     todo = [r.get("Habit", "").strip() for r in rows if r.get("Habit", "").strip() and r.get(col, "❌") != "✅"]
     return "; ".join(todo) if todo else "none"
 
+# ---------- Prep / Study Roadmap ----------
+STATUS_FLOW = ["Not Started", "In Progress", "Revision", "Done"]
+
+PREP_ROADMAP = [
+    ("Phase 1 · Foundations", "Programming & DSA", "C basics: variables, control flow, functions"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Pointers and pointer arithmetic"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Arrays and strings"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Memory model: stack/heap, malloc, structs"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Recursion"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Linked lists"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Stacks and queues"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Trees and BSTs"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Heaps"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Hashing"),
+    ("Phase 1 · Foundations", "Programming & DSA", "Graph representation and traversal"),
+    ("Phase 1 · Foundations", "Engineering Math", "Propositional and first-order logic"),
+    ("Phase 1 · Foundations", "Engineering Math", "Sets, relations, functions"),
+    ("Phase 1 · Foundations", "Engineering Math", "Combinatorics and counting"),
+    ("Phase 1 · Foundations", "Engineering Math", "Matrices and determinants"),
+    ("Phase 1 · Foundations", "Engineering Math", "Linear algebra: vector spaces, eigen"),
+    ("Phase 1 · Foundations", "Engineering Math", "Calculus: limits, derivatives, integrals"),
+    ("Phase 1 · Foundations", "Engineering Math", "Probability"),
+    ("Phase 1 · Foundations", "Engineering Math", "Statistics basics"),
+    ("Phase 1 · Foundations", "Engineering Math", "Graph theory basics"),
+    ("Phase 1 · Foundations", "Aptitude", "Quantitative: numbers, percentages, ratios"),
+    ("Phase 1 · Foundations", "Aptitude", "Time-work and speed-distance"),
+    ("Phase 1 · Foundations", "Aptitude", "Permutations, combinations, probability"),
+    ("Phase 1 · Foundations", "Aptitude", "Logical reasoning: series, syllogisms, puzzles"),
+    ("Phase 1 · Foundations", "Aptitude", "Verbal: grammar and comprehension"),
+    ("Phase 2 · Core CS", "Digital Logic", "Number systems and Boolean algebra"),
+    ("Phase 2 · Core CS", "Digital Logic", "K-maps and minimization"),
+    ("Phase 2 · Core CS", "Digital Logic", "Combinational circuits"),
+    ("Phase 2 · Core CS", "Digital Logic", "Sequential circuits and flip-flops"),
+    ("Phase 2 · Core CS", "Digital Logic", "Counters, registers, memory"),
+    ("Phase 2 · Core CS", "Computer Organization", "Instruction formats and addressing modes"),
+    ("Phase 2 · Core CS", "Computer Organization", "ALU and data path"),
+    ("Phase 2 · Core CS", "Computer Organization", "Pipelining and hazards"),
+    ("Phase 2 · Core CS", "Computer Organization", "Memory hierarchy and cache"),
+    ("Phase 2 · Core CS", "Computer Organization", "Virtual memory basics"),
+    ("Phase 2 · Core CS", "Computer Organization", "I/O, interrupts, DMA"),
+    ("Phase 2 · Core CS", "Operating Systems", "Processes and threads"),
+    ("Phase 2 · Core CS", "Operating Systems", "CPU scheduling"),
+    ("Phase 2 · Core CS", "Operating Systems", "Process synchronization"),
+    ("Phase 2 · Core CS", "Operating Systems", "Deadlocks"),
+    ("Phase 2 · Core CS", "Operating Systems", "Memory management and paging"),
+    ("Phase 2 · Core CS", "Operating Systems", "Virtual memory and page replacement"),
+    ("Phase 2 · Core CS", "Operating Systems", "File systems"),
+    ("Phase 2 · Core CS", "Operating Systems", "Disk scheduling"),
+    ("Phase 2 · Core CS", "Databases", "ER model"),
+    ("Phase 2 · Core CS", "Databases", "Relational model and algebra"),
+    ("Phase 2 · Core CS", "Databases", "SQL"),
+    ("Phase 2 · Core CS", "Databases", "Normalization and functional dependencies"),
+    ("Phase 2 · Core CS", "Databases", "Indexing and B+ trees"),
+    ("Phase 2 · Core CS", "Databases", "Transactions and ACID"),
+    ("Phase 2 · Core CS", "Databases", "Concurrency control and recovery"),
+    ("Phase 2 · Core CS", "Computer Networks", "Layered models: OSI and TCP-IP"),
+    ("Phase 2 · Core CS", "Computer Networks", "Data link and MAC"),
+    ("Phase 2 · Core CS", "Computer Networks", "IP addressing and subnetting"),
+    ("Phase 2 · Core CS", "Computer Networks", "Routing algorithms"),
+    ("Phase 2 · Core CS", "Computer Networks", "TCP/UDP and congestion control"),
+    ("Phase 2 · Core CS", "Computer Networks", "Application layer: HTTP, DNS, SMTP"),
+    ("Phase 3 · Theory + Algorithms", "Theory of Computation", "DFA/NFA and regular languages"),
+    ("Phase 3 · Theory + Algorithms", "Theory of Computation", "Regular expressions and pumping lemma"),
+    ("Phase 3 · Theory + Algorithms", "Theory of Computation", "Context-free grammars"),
+    ("Phase 3 · Theory + Algorithms", "Theory of Computation", "Pushdown automata"),
+    ("Phase 3 · Theory + Algorithms", "Theory of Computation", "Turing machines"),
+    ("Phase 3 · Theory + Algorithms", "Theory of Computation", "Decidability and complexity"),
+    ("Phase 3 · Theory + Algorithms", "Compiler Design", "Compilation phases and lexing"),
+    ("Phase 3 · Theory + Algorithms", "Compiler Design", "Parsing: top-down and bottom-up"),
+    ("Phase 3 · Theory + Algorithms", "Compiler Design", "Syntax-directed translation"),
+    ("Phase 3 · Theory + Algorithms", "Compiler Design", "Symbol tables and type checking"),
+    ("Phase 3 · Theory + Algorithms", "Compiler Design", "Intermediate code and code generation"),
+    ("Phase 3 · Theory + Algorithms", "Compiler Design", "Code optimization basics"),
+    ("Phase 3 · Theory + Algorithms", "Algorithms", "Asymptotic analysis"),
+    ("Phase 3 · Theory + Algorithms", "Algorithms", "Sorting and searching"),
+    ("Phase 3 · Theory + Algorithms", "Algorithms", "Divide and conquer"),
+    ("Phase 3 · Theory + Algorithms", "Algorithms", "Greedy algorithms"),
+    ("Phase 3 · Theory + Algorithms", "Algorithms", "Dynamic programming"),
+    ("Phase 3 · Theory + Algorithms", "Algorithms", "Graph algorithms: BFS/DFS, MST, shortest paths"),
+    ("Phase 3 · Theory + Algorithms", "Algorithms", "NP-completeness basics"),
+    ("Phase 4 · Placement Push", "Placement Prep", "GATE PYQs and full mock tests"),
+    ("Phase 4 · Placement Push", "Placement Prep", "LeetCode/GFG problem practice"),
+    ("Phase 4 · Placement Push", "Placement Prep", "Resume building"),
+    ("Phase 4 · Placement Push", "Placement Prep", "Mock technical interviews"),
+    ("Phase 4 · Placement Push", "Placement Prep", "HR and behavioral interviews"),
+    ("Phase 4 · Placement Push", "Placement Prep", "Aptitude speed drills"),
+]
+
+def _ensure_prep_tabs(wb):
+    try:
+        roadmap = wb.worksheet("Roadmap")
+    except:
+        roadmap = wb.add_worksheet("Roadmap", rows=len(PREP_ROADMAP) + 2, cols=6)
+        roadmap.append_row(["Phase", "Subject", "Topic", "Status", "Due Date", "Notes"])
+    all_values = roadmap.get_all_values()
+    seed_topics = {t for _, _, t in PREP_ROADMAP}
+    # Rebuild if empty or if a previous seed was interrupted mid-write (429).
+    is_incomplete_seed = (
+        len(all_values) > 1
+        and len(all_values) - 1 < len(PREP_ROADMAP)
+        and all(len(r) >= 3 and r[2] in seed_topics for r in all_values[1:])
+    )
+    if len(all_values) <= 1 or is_incomplete_seed:
+        if is_incomplete_seed:
+            roadmap.clear()
+            roadmap.append_row(["Phase", "Subject", "Topic", "Status", "Due Date", "Notes"])
+        # Seed the whole syllabus in ONE batched write request to stay under
+        # the Sheets API write quota (60 writes/min per user).
+        seed_rows = [[phase, subject, topic, "Not Started", "", ""] for phase, subject, topic in PREP_ROADMAP]
+        roadmap.append_rows(seed_rows, value_input_option="USER_ENTERED")
+    try:
+        wb.worksheet("PracticeLog")
+    except:
+        s = wb.add_worksheet("PracticeLog", rows=10, cols=7)
+        s.append_row(["Date", "Subject", "Problems Solved", "Study Hours", "Mock Score", "Mock Total", "Notes"])
+
+def _prep_summary():
+    roadmap = get_sheet("Roadmap")
+    practice = get_sheet("PracticeLog")
+    rows = _get_cached_records(roadmap) if roadmap else []
+    prac = _get_cached_records(practice) if practice else []
+
+    subjects = {}
+    order = []
+    for row_idx, r in enumerate(rows):
+        subj = r.get("Subject", "").strip()
+        if not subj:
+            continue
+        r = dict(r)
+        r["_row"] = row_idx
+        if subj not in subjects:
+            subjects[subj] = {"name": subj, "total": 0, "done": 0, "inprogress": 0, "topics": []}
+            order.append(subj)
+        st = r.get("Status", "Not Started").strip()
+        subjects[subj]["total"] += 1
+        subjects[subj]["topics"].append(r)
+        if st == "Done":
+            subjects[subj]["done"] += 1
+        elif st in ("In Progress", "Revision"):
+            subjects[subj]["inprogress"] += 1
+
+    total = sum(s["total"] for s in subjects.values())
+    done = sum(s["done"] for s in subjects.values())
+    overall = round(100 * done / total) if total else 0
+
+    today = datetime.now().date()
+    recommended = []
+    seen = set()
+    def _add(r):
+        key = (r.get("Subject", ""), r.get("Topic", ""))
+        if key not in seen and len(recommended) < 12:
+            seen.add(key)
+            recommended.append(r)
+
+    for row_idx, r in enumerate(rows):
+        if r.get("Status", "").strip() in ("In Progress", "Revision"):
+            _add(dict(r, _row=row_idx))
+    for row_idx, r in enumerate(rows):
+        d = r.get("Due Date", "").strip()
+        if d and r.get("Status", "").strip() != "Done":
+            try:
+                rem = (datetime.strptime(d, "%Y-%m-%d").date() - today).days
+                if 0 <= rem <= 7:
+                    _add(dict(r, _row=row_idx))
+            except:
+                pass
+    phase_order = {}
+    for idx, r in enumerate(rows):
+        p = r.get("Phase", "").strip()
+        phase_order.setdefault(p, idx)
+    for global_idx, r in sorted(enumerate(rows), key=lambda x: phase_order.get(x[1].get("Phase", "").strip(), 999)):
+        if r.get("Status", "").strip() == "Not Started":
+            _add(dict(r, _row=global_idx))
+
+    dates = set()
+    for p in prac:
+        d = p.get("Date", "").strip()
+        if d:
+            try:
+                dates.add(datetime.strptime(d, "%Y-%m-%d").date())
+            except:
+                pass
+    streak = 0
+    cursor = today if today in dates else today - timedelta(days=1)
+    while cursor in dates:
+        streak += 1
+        cursor -= timedelta(days=1)
+
+    total_problems = 0
+    total_hours = 0.0
+    latest_mock = None
+    recent_practice = []
+    for p_idx, p in enumerate(prac):
+        p = dict(p)
+        p["_row"] = p_idx
+        try:
+            total_problems += int(p.get("Problems Solved", 0) or 0)
+        except:
+            pass
+        try:
+            total_hours += float(p.get("Study Hours", 0) or 0)
+        except:
+            pass
+        if p.get("Mock Score", ""):
+            latest_mock = p
+        recent_practice.append(p)
+    recent_practice.reverse()
+
+    return {"rows": rows, "subjects": [subjects[s] for s in order], "total": total, "done": done,
+            "overall": overall, "recommended": recommended[:12], "streak": streak,
+            "total_problems": total_problems, "total_hours": round(total_hours, 1), "latest_mock": latest_mock,
+            "recent_practice": recent_practice[:10]}
+
+def _context_prep():
+    summary = _prep_summary()
+    if not summary["recommended"]:
+        return "none"
+    parts = [f"{r.get('Subject','')}: {r.get('Topic','')} ({r.get('Status','').strip()})" for r in summary["recommended"]]
+    return "; ".join(parts)
+
 # ---------- Dashboard ----------
 @app.route("/")
 def index():
@@ -275,11 +496,13 @@ def index():
     today_idx = datetime.now().weekday()  # Mon=0
     weekday_label = WEEKDAYS[today_idx]
 
+    prep_summary = _prep_summary()
+
     return render_template("index.html", pending_count=len(pending_tasks),
                            upcoming=upcoming, prayer_done=prayer_done,
                            goal_count=goal_count, exams=exams, habits=habits,
                            weekday_label=weekday_label, today_idx=today_idx + 1,
-                           reminders=rem_all)
+                           reminders=rem_all, prep=prep_summary)
 
 # ---------- Tasks ----------
 @app.route("/tasks", methods=["GET", "POST"])
@@ -329,8 +552,9 @@ def tasks_keep_old():
         try:
             pending = json.loads(raw)
             daily = wb.worksheet("DailyTasks")
-            for t in pending:
-                daily.append_row(["Pending", t.get("Time", ""), t.get("Task", "")])
+            new_rows = [["Pending", t.get("Time", ""), t.get("Task", "")] for t in pending]
+            if new_rows:
+                daily.append_rows(new_rows, value_input_option="USER_ENTERED")
             cfg.update_acell("C1", "")
             _ping(wb)
             _clear_cache("DailyTasks")
@@ -515,8 +739,8 @@ def schedule():
                     if items:
                         wb = get_workbook()
                         daily = wb.worksheet("DailyTasks")
-                        for item in items:
-                            daily.append_row(["Pending", item.get("time", ""), item.get("task", "")])
+                        new_rows = [["Pending", item.get("time", ""), item.get("task", "")] for item in items]
+                        daily.append_rows(new_rows, value_input_option="USER_ENTERED")
                         _ping(wb)
                         _clear_cache("DailyTasks")
                         flash(f"Schedule approved! {len(items)} item(s) added.", "success")
@@ -541,13 +765,15 @@ def schedule():
                 today = datetime.now().strftime("%Y-%m-%d %A")
                 exams_list = _context_exams()
                 habits_today = _context_habits(days_ahead=0)
+                prep_topics = _context_prep()
                 prompt = (
                     f"Today is {today}.\nHere is the current proposed daily schedule:\n{json.dumps(current)}\n\n"
                     f"Upcoming reminders: {rem_list}\n\n"
                     f"Exams: {exams_list}\nToday's habits not yet done: {habits_today}\n\n"
+                    f"Prep topics to focus: {prep_topics}\n\n"
                     f"The user wants these changes to the schedule: {modify_input}\n\n"
                     f"Apply the changes and return the COMPLETE updated schedule, keeping the exact same JSON format and time strings (HH:MM or HH:MM-HH:MM).\n"
-                    f"Use the exams and habits context if the changes reference them.\n"
+                    f"Use the exams, habits, and prep topics context if the changes reference them.\n"
                     f"Respond ONLY with valid JSON. No markdown, no backticks.\n"
                     f"{{\"schedule\": [{{\"time\": \"09:00-10:30\", \"task\": \"...\", \"type\": \"class/study/task/reminder\"}}, ...], \"notes\": \"...\"}}"
                 )
@@ -571,16 +797,19 @@ def schedule():
             today = datetime.now().strftime("%Y-%m-%d %A")
             exams_list = _context_exams()
             habits_today = _context_habits(days_ahead=0)
+            prep_topics = _context_prep()
             prompt = (
                 f"Today is {today}.\nThe user's input: {user_input}\n\n"
                 f"Pending tasks: {tasks_list}\nUpcoming reminders: {rem_list}\n\n"
                 f"Exams: {exams_list}\nToday's habits not yet done: {habits_today}\n\n"
+                f"Prep topics to focus: {prep_topics}\n\n"
                 f"Build a daily schedule assigning tasks/reminders to specific time blocks.\n"
                 f"Class Timings(Mon-Fri): 09:00-16:15, dont schedule anything 30 minutes before or after. If there is any tasks ~5 minutes, add it during breaks between classes.\n"
                 f"Better to schedule around the prayer times. Add 15-20 minute break for prayers\n"
                 f"Go through the pending reminders one by one and include each as a 'reminder' type item in the schedule, then the user will decide which ones to keep.\n"
                 f"Also look at the exams: if any exam is today or within the next few days, add a focused study/revise block for that subject as a 'study' item.\n"
                 f"Also include a short time block for each of today's not-yet-done habits as 'task' items, keeping them small (15-30 min).\n"
+                f"Also include a 45-60 minute 'study' block for the first 1-2 prep topics listed under 'Prep topics' (these update themselves as you progress).\n"
                 f"Respond ONLY with valid JSON. No markdown, no backticks.\n"
                 f"{{\"schedule\": [{{\"time\": \"09:00-10:30\", \"task\": \"...\", \"type\": \"class/study/task/reminder\"}}, ...], \"notes\": \"...\"}}"
             )
@@ -607,14 +836,17 @@ def weekly():
                     wb = get_workbook()
                     daily = wb.worksheet("DailyTasks")
                     added = 0
+                    new_rows = []
                     for day_entry in plan:
                         day_name = day_entry.get("day", "").strip()
                         for item in day_entry.get("schedule", []):
                             task_text = item.get("task", "")
                             if day_name:
                                 task_text = f"[{day_name}] {task_text}"
-                            daily.append_row(["Pending", item.get("time", ""), task_text])
+                            new_rows.append(["Pending", item.get("time", ""), task_text])
                             added += 1
+                    if new_rows:
+                        daily.append_rows(new_rows, value_input_option="USER_ENTERED")
                     _ping(wb)
                     _clear_cache("DailyTasks")
                     flash(f"Weekly plan saved! {added} task(s) added.", "success")
@@ -631,13 +863,16 @@ def weekly():
             today = datetime.now().strftime("%Y-%m-%d %A")
             exams_list = _context_exams()
             habits_week = _context_habits(days_ahead=None)
+            prep_topics = _context_prep()
             prompt = (
                 f"Today is {today}.\nThe user's input: {user_input}\n\n"
                 f"Pending tasks: {tasks_list}\nUpcoming reminders: {rem_list}\n\n"
                 f"Exams: {exams_list}\nWeekly habits tracker (✅=done, ❌=not done): {habits_week}\n\n"
+                f"Prep topics to focus: {prep_topics}\n\n"
                 f"Build a WEEKLY schedule (Mon-Sun) assigning tasks/reminders to specific time blocks.\n"
                 f"Spread exams and reminders across the appropriate days: put a focused study/revise block for each exam on the days leading up to it.\n"
                 f"Schedule each habit on the days it is not yet done.\n"
+                f"Also spread the prep topics over the week: give each of the first 4-5 prep topics a 45-60 minute 'study' block on different days (these update themselves as you progress).\n"
                 f"Respond ONLY with valid JSON. No markdown, no backticks.\n"
                 f"{{\"weekly\": [{{\"day\": \"Monday\", \"schedule\": [{{\"time\": \"09:00-10:30\", \"task\": \"...\", \"type\": \"class/study/task/reminder\"}}, ...]}}, ...], \"notes\": \"...\"}}"
             )
@@ -738,6 +973,94 @@ def exams_delete(row):
         _clear_cache("Exams")
         flash("Exam deleted!", "success")
     return redirect(url_for("exams"))
+
+# ---------- Prep / Roadmap ----------
+@app.route("/prep", methods=["GET", "POST"])
+def prep():
+    wb = get_workbook()
+    _maybe_daily_reset(wb)
+    roadmap = wb.worksheet("Roadmap")
+    practice = wb.worksheet("PracticeLog")
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        if action == "add_topic":
+            subject = request.form.get("subject", "").strip()
+            topic = request.form.get("topic", "").strip()
+            phase = request.form.get("phase", "").strip() or "Phase 1 · Foundations"
+            due = request.form.get("due_date", "").strip()
+            notes = request.form.get("notes", "").strip()
+            if subject and topic:
+                roadmap.append_row([phase, subject, topic, "Not Started", due, notes])
+                _ping(wb)
+                _clear_cache("Roadmap")
+                flash(f"Topic added: {topic}", "success")
+        elif action == "add_practice":
+            subject = request.form.get("subject", "").strip() or "General"
+            problems = request.form.get("problems", "0").strip() or "0"
+            hours = request.form.get("hours", "0").strip() or "0"
+            mock_score = request.form.get("mock_score", "").strip()
+            mock_total = request.form.get("mock_total", "").strip()
+            notes = request.form.get("notes", "").strip()
+            practice.append_row([datetime.now().strftime("%Y-%m-%d"), subject, problems, hours, mock_score, mock_total, notes])
+            _ping(wb)
+            _clear_cache("PracticeLog")
+            flash("Practice logged!", "success")
+        return redirect(url_for("prep"))
+    summary = _prep_summary()
+    return render_template("prep.html", prep=summary)
+
+@app.route("/prep/topic/<int:row>/advance")
+def prep_topic_advance(row):
+    wb = get_workbook()
+    roadmap = wb.worksheet("Roadmap")
+    records = _get_cached_records(roadmap)
+    if 0 <= row < len(records):
+        current = records[row].get("Status", "Not Started").strip()
+        nxt = STATUS_FLOW[(STATUS_FLOW.index(current) + 1) % len(STATUS_FLOW)] if current in STATUS_FLOW else "In Progress"
+        roadmap.update_acell(f"D{row + 2}", nxt)
+        _ping(wb)
+        _clear_cache("Roadmap")
+        flash(f"Topic marked: {nxt}", "success")
+    return redirect(url_for("prep"))
+
+@app.route("/prep/topic/<int:row>/delete")
+def prep_topic_delete(row):
+    wb = get_workbook()
+    roadmap = wb.worksheet("Roadmap")
+    records = _get_cached_records(roadmap)
+    if 0 <= row < len(records):
+        roadmap.delete_rows(row + 2)
+        _ping(wb)
+        _clear_cache("Roadmap")
+        flash("Topic removed.", "info")
+    return redirect(url_for("prep"))
+
+@app.route("/prep/topic/<int:row>/today")
+def prep_topic_today(row):
+    wb = get_workbook()
+    roadmap = wb.worksheet("Roadmap")
+    records = _get_cached_records(roadmap)
+    if 0 <= row < len(records):
+        t = records[row]
+        daily = wb.worksheet("DailyTasks")
+        task_text = f"Study: {t.get('Topic', '')} ({t.get('Subject', '')})"
+        daily.append_row(["Pending", "18:00", task_text])
+        _ping(wb)
+        _clear_cache("DailyTasks")
+        flash("Added to today's tasks!", "success")
+    return redirect(url_for("prep"))
+
+@app.route("/prep/practice/<int:row>/delete")
+def prep_practice_delete(row):
+    wb = get_workbook()
+    practice = wb.worksheet("PracticeLog")
+    records = _get_cached_records(practice)
+    if 0 <= row < len(records):
+        practice.delete_rows(row + 2)
+        _ping(wb)
+        _clear_cache("PracticeLog")
+        flash("Practice entry removed.", "info")
+    return redirect(url_for("prep"))
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

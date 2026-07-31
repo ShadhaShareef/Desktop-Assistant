@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Prep Roadmap{% endblock %}
+{% block content %}
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card-modern h-100">
+      <div class="card-body-modern p-3 text-center">
+        <div class="fs-3 fw-bold text-primary" style="line-height: 1;">{{ prep.overall }}%</div>
+        <div class="text-muted-dim small fw-semibold mt-1">Syllabus Done</div>
+        <div class="progress mt-2" style="height: 6px; background-color: var(--border-color);">
+          <div class="progress-bar" role="progressbar" style="width: {{ prep.overall }}%; background-color: var(--primary);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card-modern h-100">
+      <div class="card-body-modern p-3 text-center">
+        <div class="fs-3 fw-bold text-warning" style="line-height: 1;">{{ prep.streak }}</div>
+        <div class="text-muted-dim small fw-semibold mt-1">Day Streak 🔥</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card-modern h-100">
+      <div class="card-body-modern p-3 text-center">
+        <div class="fs-3 fw-bold text-info" style="line-height: 1;">{{ prep.done }}/{{ prep.total }}</div>
+        <div class="text-muted-dim small fw-semibold mt-1">Topics Done</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card-modern h-100">
+      <div class="card-body-modern p-3 text-center">
+        <div class="fs-3 fw-bold text-success" style="line-height: 1;">{{ prep.total_problems }}</div>
+        <div class="text-muted-dim small fw-semibold mt-1">Problems Solved</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card-modern h-100">
+      <div class="card-body-modern p-3 text-center">
+        <div class="fs-3 fw-bold text-primary" style="line-height: 1;">{{ prep.total_hours }}h</div>
+        <div class="text-muted-dim small fw-semibold mt-1">Study Time</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card-modern h-100">
+      <div class="card-body-modern p-3 text-center">
+        {% if prep.latest_mock %}
+          <div class="fs-3 fw-bold text-danger" style="line-height: 1;">{{ prep.latest_mock.get('Mock Score','') }}{% if prep.latest_mock.get('Mock Total','') %}/{{ prep.latest_mock.get('Mock Total','') }}{% endif %}</div>
+        {% else %}
+          <div class="fs-3 fw-bold text-muted-dim" style="line-height: 1;">—</div>
+        {% endif %}
+        <div class="text-muted-dim small fw-semibold mt-1">Latest Mock</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-12 col-xl-8">
+    <!-- Roadmap by Subject -->
+    {% if prep.subjects %}
+      {% for subj in prep.subjects %}
+      {% set pct = (subj.done * 100 // subj.total) if subj.total else 0 %}
+      <div class="card-modern mb-4">
+        <div class="card-header-modern">
+          <span><i class="bi bi-mortarboard text-primary me-2"></i> {{ subj.name }}</span>
+          <span class="badge bg-primary-light text-primary rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.75rem;">{{ subj.done }}/{{ subj.total }}</span>
+        </div>
+        <div class="card-body-modern p-3">
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <div class="progress flex-grow-1" style="height: 8px; background-color: var(--border-color);">
+              <div class="progress-bar" role="progressbar" style="width: {{ pct }}%; background-color: var(--primary);"></div>
+            </div>
+            <small class="text-muted-dim fw-bold" style="font-size: 0.72rem;">{{ pct }}%</small>
+          </div>
+          {% for t in subj.topics %}
+          {% set st = t.get('Status','Not Started').strip() %}
+          {% if st == 'Done' %}
+            {% set badge_style = "bg-success-light text-success" %}
+          {% elif st == 'Revision' %}
+            {% set badge_style = "bg-warning-light text-warning" %}
+          {% elif st == 'In Progress' %}
+            {% set badge_style = "bg-primary-light text-primary" %}
+          {% else %}
+            {% set badge_style = "bg-accent-light text-muted-dim" %}
+          {% endif %}
+          <div class="d-flex align-items-center gap-2 py-2 border-bottom" style="border-color: var(--border-color) !important;">
+            <span class="flex-grow-1 text-white text-wrap" style="font-size: 0.88rem; min-width: 0;">{{ t.get('Topic','') }}</span>
+            <span class="badge {{ badge_style }} fw-bold px-2 py-1 rounded-3" style="font-size: 0.62rem; letter-spacing: 0.3px; white-space: nowrap;">{{ st }}</span>
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+              <a href="/prep/topic/{{ t['_row'] }}/advance" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Advance status" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-arrow-repeat"></i></a>
+              <a href="/prep/topic/{{ t['_row'] }}/today" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Add to today's tasks" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-plus-circle"></i></a>
+              <a href="/prep/topic/{{ t['_row'] }}/delete" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm" data-item="this topic" title="Remove" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-trash"></i></a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="card-modern">
+        <div class="card-body-modern p-5 text-center">
+          <i class="bi bi-mortarboard text-muted" style="font-size: 3rem;"></i>
+          <p class="text-muted mt-3 mb-0 fw-semibold">Roadmap is being seeded... refresh in a moment.</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <!-- Recommended Now -->
+    <div class="card-modern mb-4">
+      <div class="card-header-modern">
+        <span><i class="bi bi-stars text-primary me-2"></i> Recommended Now</span>
+      </div>
+      <div class="card-body-modern p-3">
+        {% if prep.recommended %}
+          {% for r in prep.recommended %}
+          <div class="d-flex align-items-center gap-2 py-2 border-bottom" style="border-color: var(--border-color) !important;">
+            <i class="bi bi-lightning-charge-fill text-warning flex-shrink-0"></i>
+            <div class="flex-grow-1" style="min-width: 0;">
+              <div class="text-white text-wrap fw-semibold" style="font-size: 0.85rem;">{{ r.get('Topic','') }}</div>
+              <small class="text-muted-dim" style="font-size: 0.7rem;">{{ r.get('Subject','') }} · {{ r.get('Status','').strip() }}</small>
+            </div>
+            <a href="/prep/topic/{{ r['_row'] }}/today" class="btn btn-sm btn-warm fw-bold flex-shrink-0" style="font-size: 0.7rem; padding: 4px 10px;"><i class="bi bi-plus-lg me-1"></i>Today</a>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted small mb-0">Nothing due right now. Add topics or relax!</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Add Topic -->
+    <div class="card-modern mb-4">
+      <div class="card-header-modern">
+        <span><i class="bi bi-plus-circle text-primary me-2"></i> Add Topic</span>
+      </div>
+      <div class="card-body-modern p-3">
+        <form method="POST">
+          <input type="hidden" name="action" value="add_topic">
+          <div class="mb-3">
+            <label class="form-label">Subject</label>
+            <input type="text" name="subject" class="form-control" placeholder="e.g. Operating Systems" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Topic</label>
+            <input type="text" name="topic" class="form-control" placeholder="e.g. Deadlocks" required>
+          </div>
+          <div class="row">
+            <div class="col-6 mb-3">
+              <label class="form-label">Phase</label>
+              <select name="phase" class="form-select">
+                <option>Phase 1 · Foundations</option>
+                <option>Phase 2 · Core CS</option>
+                <option>Phase 3 · Theory + Algorithms</option>
+                <option>Phase 4 · Placement Push</option>
+              </select>
+            </div>
+            <div class="col-6 mb-3">
+              <label class="form-label">Due Date (optional)</label>
+              <input type="date" name="due_date" class="form-control">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Notes (optional)</label>
+            <input type="text" name="notes" class="form-control" placeholder="Source, link, or checklist">
+          </div>
+          <button type="submit" class="btn btn-warm w-100 py-2 fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> Add Topic</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Log Practice -->
+    <div class="card-modern mb-4">
+      <div class="card-header-modern">
+        <span><i class="bi bi-pencil-square text-primary me-2"></i> Log Practice</span>
+      </div>
+      <div class="card-body-modern p-3">
+        <form method="POST">
+          <input type="hidden" name="action" value="add_practice">
+          <div class="mb-3">
+            <label class="form-label">Subject</label>
+            <input type="text" name="subject" class="form-control" placeholder="e.g. DSA / Aptitude" value="General">
+          </div>
+          <div class="row">
+            <div class="col-6 mb-3">
+              <label class="form-label">Problems Solved</label>
+              <input type="number" name="problems" class="form-control" value="0" min="0">
+            </div>
+            <div class="col-6 mb-3">
+              <label class="form-label">Study Hours</label>
+              <input type="number" name="hours" class="form-control" value="0" min="0" step="0.5">
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-6 mb-3">
+              <label class="form-label">Mock Score</label>
+              <input type="number" name="mock_score" class="form-control" min="0">
+            </div>
+            <div class="col-6 mb-3">
+              <label class="form-label">Mock Total</label>
+              <input type="number" name="mock_total" class="form-control" min="0">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Notes (optional)</label>
+            <input type="text" name="notes" class="form-control" placeholder="e.g. 2 mock tests today">
+          </div>
+          <button type="submit" class="btn btn-warm w-100 py-2 fw-bold"><i class="bi bi-check2-circle me-1"></i> Log Today</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Recent Practice -->
+    {% if prep.recent_practice %}
+    <div class="card-modern">
+      <div class="card-header-modern">
+        <span><i class="bi bi-clock-history text-primary me-2"></i> Recent Practice</span>
+      </div>
+      <div class="card-body-modern p-3">
+        {% for p in prep.recent_practice %}
+        <div class="d-flex align-items-center gap-2 py-2 border-bottom" style="border-color: var(--border-color) !important;">
+          <div class="flex-grow-1" style="min-width: 0;">
+            <div class="text-white fw-semibold" style="font-size: 0.85rem;">{{ p.get('Subject','') }}</div>
+            <small class="text-muted-dim" style="font-size: 0.7rem;">{{ p.get('Date','') }}
+              {% if p.get('Problems Solved') %}<span class="mx-1">·</span>{{ p.get('Problems Solved') }} problems{% endif %}
+              {% if p.get('Study Hours') %}<span class="mx-1">·</span>{{ p.get('Study Hours') }}h{% endif %}
+              {% if p.get('Mock Score') %}<span class="mx-1">·</span>Mock {{ p.get('Mock Score') }}{% if p.get('Mock Total') %}/{{ p.get('Mock Total') }}{% endif %}{% endif %}
+            </small>
+          </div>
+          <a href="/prep/practice/{{ p['_row'] }}/delete" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm" data-item="this entry" title="Remove" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"><i class="bi bi-trash"></i></a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

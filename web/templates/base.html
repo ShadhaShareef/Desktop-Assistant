@@ -499,6 +499,7 @@
           <li class="nav-item"><a class="nav-link{% if request.path == '/weekly' %} active{% endif %}" href="/weekly"><i class="bi bi-calendar3"></i> Weekly</a></li>
           <li class="nav-item"><a class="nav-link{% if request.path == '/habits' %} active{% endif %}" href="/habits"><i class="bi bi-calendar2-check"></i> Habits</a></li>
           <li class="nav-item"><a class="nav-link{% if request.path == '/exams' %} active{% endif %}" href="/exams"><i class="bi bi-journal-bookmark"></i> Exams</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/prep' %} active{% endif %}" href="/prep"><i class="bi bi-mortarboard"></i> Prep</a></li>
         </ul>
       </div>
     </div>
@@ -580,6 +581,12 @@
           <a href="/weekly" class="more-menu-item">
             <div class="more-menu-icon bg-purple-light"><i class="bi bi-calendar3 text-purple"></i></div>
             <div class="more-menu-text">Weekly Plan</div>
+          </a>
+        </div>
+        <div class="col-4">
+          <a href="/prep" class="more-menu-item">
+            <div class="more-menu-icon bg-success-light"><i class="bi bi-mortarboard text-success"></i></div>
+            <div class="more-menu-text">Prep</div>
           </a>
         </div>
       </div>
