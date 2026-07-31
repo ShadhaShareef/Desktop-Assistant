@@ -477,6 +477,39 @@ def schedule():
                 except:
                     flash("Could not save schedule.", "danger")
             return redirect(url_for("schedule"))
+        if "modify" in request.form:
+            schedule_json = request.form.get("schedule_json", "")
+            modify_input = request.form.get("modify_input", "").strip()
+            try:
+                current = json.loads(schedule_json) if schedule_json else []
+            except:
+                current = []
+            if modify_input and current:
+                try:
+                    rem = get_workbook().worksheet("Reminders")
+                    rem_list = "; ".join([f"{r.get('Item','')} due {r.get('Due Date','')}" for r in _get_cached_records(rem) if r.get('Status','').strip().lower() != 'completed'])
+                except:
+                    rem_list = ""
+                today = datetime.now().strftime("%Y-%m-%d %A")
+                prompt = (
+                    f"Today is {today}.\nHere is the current proposed daily schedule:\n{json.dumps(current)}\n\n"
+                    f"Upcoming reminders: {rem_list}\n\n"
+                    f"The user wants these changes to the schedule: {modify_input}\n\n"
+                    f"Apply the changes and return the COMPLETE updated schedule, keeping the exact same JSON format and time strings (HH:MM or HH:MM-HH:MM).\n"
+                    f"Respond ONLY with valid JSON. No markdown, no backticks.\n"
+                    f"{{\"schedule\": [{{\"time\": \"09:00-10:30\", \"task\": \"...\", \"type\": \"class/study/task/reminder\"}}, ...], \"notes\": \"...\"}}"
+                )
+                raw = gemini_chat(prompt)
+                parsed = _extract_json(raw)
+                if parsed and parsed.get("schedule"):
+                    schedule_data = parsed.get("schedule", [])
+                    flash("Schedule updated with your changes!", "success")
+                else:
+                    schedule_data = current
+                    flash("Could not apply changes. Keeping the previous schedule.", "danger")
+            else:
+                schedule_data = current
+            return render_template("schedule.html", schedule=schedule_data)
         if user_input:
             wb = get_workbook()
             daily = wb.worksheet("DailyTasks")

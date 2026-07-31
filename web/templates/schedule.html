@@ -42,8 +42,12 @@
         <span class="fw-bold text-white"><i class="bi bi-calendar-check text-success me-2"></i> Proposed Schedule</span>
       </div>
       <div class="card-body-modern">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="text-muted small"><i class="bi bi-arrows-move me-1 text-primary"></i> Drag a task onto another to swap their time slots, or edit a time directly.</span>
+        </div>
+
         <!-- Visual Vertical Timeline -->
-        <div class="position-relative ps-4 py-2 mb-4">
+        <div class="position-relative ps-4 py-2 mb-3" id="scheduleTimeline">
           <!-- Timeline Vertical Dotted Line -->
           <div class="position-absolute start-0 top-0 bottom-0 border-start border-2 border-dashed" style="left: 11px !important; border-color: var(--border-color) !important; border-style: dashed !important;"></div>
           
@@ -65,19 +69,25 @@
             {% set bullet_class = "bullet-primary" %}
           {% endif %}
           
-          <div class="position-relative mb-4 pb-1 d-flex justify-content-between align-items-center">
+          <div class="schedule-item position-relative mb-4 pb-1 d-flex justify-content-between align-items-center" data-index="{{ loop.index0 }}" draggable="true">
             <!-- Timeline Bullet -->
             <div class="position-absolute rounded-circle bg-accent-light border border-2 d-flex align-items-center justify-content-center {{ bullet_class }}" 
                  style="left: -37px; width: 18px; height: 18px; z-index: 2;">
               <div class="rounded-circle bullet-dot" style="width: 6px; height: 6px;"></div>
             </div>
-            
-            <div class="ms-3 flex-grow-1" style="min-width: 0;">
+
+            <div class="schedule-grip me-2 d-flex align-items-center" title="Drag to swap time slot" style="cursor: grab;">
+              <i class="bi bi-grip-vertical text-muted-dim"></i>
+            </div>
+
+            <div class="flex-grow-1" style="min-width: 0;">
               <div class="d-flex align-items-center flex-wrap gap-2">
-                <span class="badge bg-accent-light text-white border border-secondary border-opacity-20 fw-bold px-2 py-1" style="font-size: 0.72rem; letter-spacing: 0.2px;">{{ item.get('time','') }}</span>
-                <span class="badge {{ badge_style }} fw-bold px-2 py-0.5 rounded-3 text-uppercase" style="font-size: 0.62rem; letter-spacing: 0.5px;">{{ item.get('type','') }}</span>
+                <input type="text" class="time-input form-control form-control-sm bg-accent-light text-white border fw-bold" value="{{ item.get('time','') }}"
+                       style="width: 130px; border-color: var(--border-color) !important; font-size: 0.72rem; letter-spacing: 0.2px;"
+                       title="Edit the time slot">
+                <span class="badge {{ badge_style }} fw-bold px-2 py-1 rounded-3 text-uppercase" style="font-size: 0.62rem; letter-spacing: 0.5px;">{{ item.get('type','') }}</span>
               </div>
-              <h6 class="mt-2 mb-0 fw-semibold text-white text-wrap" style="font-size: 0.95rem;">{{ item.get('task','') }}</h6>
+              <h6 class="mt-1 mb-0 fw-semibold text-white text-wrap" style="font-size: 0.95rem;">{{ item.get('task','') }}</h6>
             </div>
 
             <div class="flex-shrink-0 ms-2 d-flex flex-column align-items-center">
@@ -88,6 +98,17 @@
           </div>
           {% endfor %}
         </div>
+
+        <!-- Modify Schedule by Text -->
+        <form method="POST" id="modifyForm" class="mb-4 p-3 rounded-3" style="background-color: var(--bg-card); border: 1px solid var(--border-color);">
+          <input type="hidden" name="schedule_json" value='{{ schedule|tojson }}'>
+          <label for="modifyInput" class="form-label fw-bold text-white"><i class="bi bi-pencil-square me-1 text-primary"></i> Adjust this schedule</label>
+          <div class="d-flex gap-2 align-items-start">
+            <textarea name="modify_input" id="modifyInput" class="form-control" rows="2" placeholder='Type changes, e.g. "Move study to 4pm", "Add a lunch break at 12:30", "Remove the gym", "Make class shorter"...'></textarea>
+            <button type="button" class="voice-btn mt-0" data-voice-target="modifyInput" title="Speak instead of typing"><i class="bi bi-mic"></i></button>
+          </div>
+          <button type="submit" name="modify" value="1" class="btn btn-outline-warm w-100 mt-2 py-2 fw-bold"><i class="bi bi-arrow-repeat me-1"></i> Apply Changes to Schedule</button>
+        </form>
 
         <!-- Approval Form -->
         <form method="POST" id="scheduleApproveForm">
@@ -103,11 +124,74 @@
         </form>
 
         <script>
+          const scheduleJsonEl = document.querySelector('input[name="schedule_json"]');
+          let schedule = [];
+          try { schedule = JSON.parse(scheduleJsonEl.value || '[]'); } catch (e) {}
+
           function selectAllSchedule(checked) {
             document.querySelectorAll('#scheduleApproveForm input[name="selected"]').forEach(function(cb) {
               cb.checked = checked;
             });
           }
+
+          function syncScheduleInputs() {
+            const jsonStr = JSON.stringify(schedule);
+            document.querySelectorAll('input[name="schedule_json"]').forEach(function(el) {
+              el.value = jsonStr;
+            });
+          }
+
+          // Editable time inputs
+          document.querySelectorAll('.time-input').forEach(function(input) {
+            input.addEventListener('change', function() {
+              const itemEl = this.closest('.schedule-item');
+              const idx = parseInt(itemEl.dataset.index);
+              if (schedule[idx]) schedule[idx].time = this.value.trim();
+              syncScheduleInputs();
+            });
+          });
+
+          // Drag & drop time-swap
+          let dragIndex = null;
+          const timeline = document.getElementById('scheduleTimeline');
+
+          timeline.addEventListener('dragstart', function(e) {
+            const handle = e.target.closest('.schedule-grip');
+            if (!handle) { e.preventDefault(); return; }
+            const item = handle.closest('.schedule-item');
+            if (!item) { e.preventDefault(); return; }
+            dragIndex = parseInt(item.dataset.index);
+            item.classList.add('opacity-50');
+            e.dataTransfer.effectAllowed = 'move';
+            try { e.dataTransfer.setData('text/plain', String(dragIndex)); } catch (err) {}
+          });
+
+          timeline.addEventListener('dragend', function() {
+            dragIndex = null;
+            timeline.querySelectorAll('.schedule-item').forEach(function(el) {
+              el.classList.remove('opacity-50');
+            });
+          });
+
+          timeline.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+          });
+
+          timeline.addEventListener('drop', function(e) {
+            e.preventDefault();
+            const target = e.target.closest('.schedule-item');
+            if (!target || dragIndex === null) return;
+            const dropIndex = parseInt(target.dataset.index);
+            if (dragIndex === dropIndex || !schedule[dragIndex] || !schedule[dropIndex]) return;
+            const tmp = schedule[dragIndex].time;
+            schedule[dragIndex].time = schedule[dropIndex].time;
+            schedule[dropIndex].time = tmp;
+            const inputs = timeline.querySelectorAll('.time-input');
+            if (inputs[dragIndex]) inputs[dragIndex].value = schedule[dragIndex].time;
+            if (inputs[dropIndex]) inputs[dropIndex].value = schedule[dropIndex].time;
+            syncScheduleInputs();
+          });
         </script>
       </div>
     </div>
