@@ -180,6 +180,54 @@ def _extract_json(raw):
             pass
     return None
 
+def _context_exams():
+    exams_sheet = get_sheet("Exams")
+    if not exams_sheet:
+        return "none"
+    today = datetime.now().date()
+    parts = []
+    for r in _get_cached_records(exams_sheet):
+        subject = r.get("Subject", "").strip()
+        d = r.get("Date", "").strip()
+        if not subject:
+            continue
+        if d:
+            try:
+                remaining = (datetime.strptime(d, "%Y-%m-%d").date() - today).days
+                if remaining < 0:
+                    parts.append(f"{subject} (past, was on {d})")
+                elif remaining == 0:
+                    parts.append(f"{subject} (TODAY)")
+                elif remaining == 1:
+                    parts.append(f"{subject} (tomorrow)")
+                else:
+                    parts.append(f"{subject} (in {remaining} days, {d})")
+            except:
+                parts.append(f"{subject} (on {d})")
+        else:
+            parts.append(f"{subject} (date not set)")
+    return "; ".join(parts) if parts else "none"
+
+def _context_habits(days_ahead=0):
+    habits_sheet = get_sheet("Habits")
+    if not habits_sheet:
+        return "none"
+    rows = _get_cached_records(habits_sheet)
+    if not rows:
+        return "none"
+    if days_ahead is None:
+        parts = []
+        for r in rows:
+            h = r.get("Habit", "").strip()
+            if not h:
+                continue
+            days = " ".join(f"{WEEKDAYS[i]}:{'done' if r.get(WEEKDAYS[i], '❌') == '✅' else 'not done'}" for i in range(7))
+            parts.append(f"{h} -> {days}")
+        return "; ".join(parts) if parts else "none"
+    col = WEEKDAYS[(datetime.now().weekday() + days_ahead) % 7]
+    todo = [r.get("Habit", "").strip() for r in rows if r.get("Habit", "").strip() and r.get(col, "❌") != "✅"]
+    return "; ".join(todo) if todo else "none"
+
 # ---------- Dashboard ----------
 @app.route("/")
 def index():
@@ -491,11 +539,15 @@ def schedule():
                 except:
                     rem_list = ""
                 today = datetime.now().strftime("%Y-%m-%d %A")
+                exams_list = _context_exams()
+                habits_today = _context_habits(days_ahead=0)
                 prompt = (
                     f"Today is {today}.\nHere is the current proposed daily schedule:\n{json.dumps(current)}\n\n"
                     f"Upcoming reminders: {rem_list}\n\n"
+                    f"Exams: {exams_list}\nToday's habits not yet done: {habits_today}\n\n"
                     f"The user wants these changes to the schedule: {modify_input}\n\n"
                     f"Apply the changes and return the COMPLETE updated schedule, keeping the exact same JSON format and time strings (HH:MM or HH:MM-HH:MM).\n"
+                    f"Use the exams and habits context if the changes reference them.\n"
                     f"Respond ONLY with valid JSON. No markdown, no backticks.\n"
                     f"{{\"schedule\": [{{\"time\": \"09:00-10:30\", \"task\": \"...\", \"type\": \"class/study/task/reminder\"}}, ...], \"notes\": \"...\"}}"
                 )
@@ -517,13 +569,18 @@ def schedule():
             tasks_list = "; ".join([f"{r.get('Task','')} ({r.get('Status','')})" for r in _get_cached_records(daily)])
             rem_list = "; ".join([f"{r.get('Item','')} due {r.get('Due Date','')}" for r in _get_cached_records(rem) if r.get('Status','').strip().lower() != 'completed'])
             today = datetime.now().strftime("%Y-%m-%d %A")
+            exams_list = _context_exams()
+            habits_today = _context_habits(days_ahead=0)
             prompt = (
                 f"Today is {today}.\nThe user's input: {user_input}\n\n"
                 f"Pending tasks: {tasks_list}\nUpcoming reminders: {rem_list}\n\n"
+                f"Exams: {exams_list}\nToday's habits not yet done: {habits_today}\n\n"
                 f"Build a daily schedule assigning tasks/reminders to specific time blocks.\n"
                 f"Class Timings(Mon-Fri): 09:00-16:15, dont schedule anything 30 minutes before or after. If there is any tasks ~5 minutes, add it during breaks between classes.\n"
                 f"Better to schedule around the prayer times. Add 15-20 minute break for prayers\n"
                 f"Go through the pending reminders one by one and include each as a 'reminder' type item in the schedule, then the user will decide which ones to keep.\n"
+                f"Also look at the exams: if any exam is today or within the next few days, add a focused study/revise block for that subject as a 'study' item.\n"
+                f"Also include a short time block for each of today's not-yet-done habits as 'task' items, keeping them small (15-30 min).\n"
                 f"Respond ONLY with valid JSON. No markdown, no backticks.\n"
                 f"{{\"schedule\": [{{\"time\": \"09:00-10:30\", \"task\": \"...\", \"type\": \"class/study/task/reminder\"}}, ...], \"notes\": \"...\"}}"
             )
@@ -572,10 +629,15 @@ def weekly():
             tasks_list = "; ".join([f"{r.get('Task','')} ({r.get('Status','')})" for r in _get_cached_records(daily)])
             rem_list = "; ".join([f"{r.get('Item','')} due {r.get('Due Date','')}" for r in _get_cached_records(rem) if r.get('Status','').strip().lower() != 'completed'])
             today = datetime.now().strftime("%Y-%m-%d %A")
+            exams_list = _context_exams()
+            habits_week = _context_habits(days_ahead=None)
             prompt = (
                 f"Today is {today}.\nThe user's input: {user_input}\n\n"
                 f"Pending tasks: {tasks_list}\nUpcoming reminders: {rem_list}\n\n"
+                f"Exams: {exams_list}\nWeekly habits tracker (✅=done, ❌=not done): {habits_week}\n\n"
                 f"Build a WEEKLY schedule (Mon-Sun) assigning tasks/reminders to specific time blocks.\n"
+                f"Spread exams and reminders across the appropriate days: put a focused study/revise block for each exam on the days leading up to it.\n"
+                f"Schedule each habit on the days it is not yet done.\n"
                 f"Respond ONLY with valid JSON. No markdown, no backticks.\n"
                 f"{{\"weekly\": [{{\"day\": \"Monday\", \"schedule\": [{{\"time\": \"09:00-10:30\", \"task\": \"...\", \"type\": \"class/study/task/reminder\"}}, ...]}}, ...], \"notes\": \"...\"}}"
             )

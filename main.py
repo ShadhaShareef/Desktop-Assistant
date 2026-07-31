@@ -127,9 +127,10 @@ class AdvancedAssistant(QMainWindow):
         self._check_date = datetime.now().date()
         self._last_snapshot = {}
         self._notified_changes = set()
-        
-        self.set_state("assets/in.gif", "Hi there! I'm waking up and fetching your schedule updates now...")
-        QTimer.singleShot(200, lambda: self.play_sound("waking"))
+
+        # Start quietly in the mini orb (tray button) mode - no wake-up greeting.
+        # Reminders and scheduled alerts still pop up through the core loop.
+        self._enter_orb_mode()
 
     def init_sounds(self):
         self.sounds = {}
@@ -461,9 +462,6 @@ class AdvancedAssistant(QMainWindow):
             if text:
                 self.set_state(gif, text, alert_type="reminder", alert_data=data)
                 self.reset_timer.start(25000)
-            else:
-                self.set_state("assets/out.gif", "All set! Google Sheets synced cleanly.")
-                self.reset_timer.start(5000)
 
     def _show_next_pending(self):
         if self._pending_prayer_check:
@@ -492,9 +490,6 @@ class AdvancedAssistant(QMainWindow):
         if text:
             self.set_state(gif, text, alert_type="reminder", alert_data=data)
             self.reset_timer.start(25000)
-        elif self.current_alert_type is None:
-            self.set_state("assets/out.gif", "All set! Google Sheets synced cleanly.")
-            self.reset_timer.start(5000)
 
     def set_state(self, filename, speech_text=None, alert_type=None, alert_data=None):
         self.clearMask() # Critical: Remove boundary filters from miniature orb mode
@@ -736,29 +731,32 @@ class AdvancedAssistant(QMainWindow):
         self.anim.finished.connect(self._after_fade_out)
         self.anim.start()
 
-    def _after_fade_out(self):
+    def _enter_orb_mode(self):
         self.bubble_label.hide()
         self.btn_frame.hide()
         self.input_box.hide()
         self.send_btn.hide()
-        
+
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.setSpacing(0)
-        self.central_widget.setStyleSheet("background-color: rgba(255, 248, 240, 220); border: 1.5px solid #c9956b; border-radius: 22px;")
-        
+        self.central_widget.setStyleSheet("background-color: rgba(204, 153, 102, 220); border: 1.5px solid #4d3319; border-radius: 22px;")
+
         self.avatar_label.setFixedSize(44, 44)
-        self.avatar_label.setText("✨")
+        self.avatar_label.setText("🪄")
         self.avatar_label.setStyleSheet("font-size: 22px; background: transparent; border: none;")
         self.avatar_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.avatar_label.setGraphicsEffect(None)
-        
+
         size = 44
         screen = QApplication.primaryScreen().geometry()
         self.setGeometry(screen.width() - size - 20, screen.height() - 130, size, size)
-        
+
         region = QRegion(0, 0, size, size, QRegion.RegionType.Ellipse)
         self.setMask(region)
         self.setWindowOpacity(1.0)
+
+    def _after_fade_out(self):
+        self._enter_orb_mode()
         self.show()
 
     def summon_assistant(self):
