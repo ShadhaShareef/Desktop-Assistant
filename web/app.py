@@ -153,6 +153,33 @@ def gemini_chat(prompt):
     except Exception as e:
         return f"Error: {e}"
 
+def _extract_json(raw):
+    if not raw:
+        return None
+    raw = raw.strip()
+    try:
+        return json.loads(raw)
+    except:
+        pass
+    if "```" in raw:
+        for part in raw.split("```"):
+            candidate = part.strip()
+            start = candidate.find("{")
+            end = candidate.rfind("}")
+            if start != -1 and end > start:
+                try:
+                    return json.loads(candidate[start:end + 1])
+                except:
+                    pass
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start != -1 and end > start:
+        try:
+            return json.loads(raw[start:end + 1])
+        except:
+            pass
+    return None
+
 # ---------- Dashboard ----------
 @app.route("/")
 def index():
@@ -395,8 +422,9 @@ def chat():
             )
             raw = gemini_chat(prompt)
             try:
-                cleaned = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-                parsed = json.loads(cleaned)
+                parsed = _extract_json(raw)
+                if parsed is None:
+                    raise ValueError("no json")
                 action = parsed.get("action", "chat")
                 data = parsed.get("data", {})
                 reply_text = parsed.get("reply", "Done!")
@@ -468,8 +496,9 @@ def schedule():
             )
             raw = gemini_chat(prompt)
             try:
-                cleaned = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-                parsed = json.loads(cleaned)
+                parsed = _extract_json(raw)
+                if parsed is None:
+                    raise ValueError("no json")
                 schedule_data = parsed.get("schedule", [])
             except:
                 flash("Could not parse schedule from Gemini. Try rephrasing.", "danger")
@@ -519,8 +548,9 @@ def weekly():
             )
             raw = gemini_chat(prompt)
             try:
-                cleaned = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-                parsed = json.loads(cleaned)
+                parsed = _extract_json(raw)
+                if parsed is None:
+                    raise ValueError("no json")
                 weekly_data = parsed.get("weekly", [])
             except:
                 flash("Could not parse weekly schedule from Gemini.", "danger")
