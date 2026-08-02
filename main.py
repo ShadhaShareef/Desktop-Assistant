@@ -134,17 +134,30 @@ class AdvancedAssistant(QMainWindow):
 
     def init_sounds(self):
         self.sounds = {}
+        self.sound_effects = {}
         for name in ["waking", "notification", "drinking", "done", "success"]:
             path = f"assets/{name}.wav"
             if os.path.exists(path):
+                self.sounds[name] = os.path.abspath(path)
                 sound = QSoundEffect(self)
-                sound.setSource(QUrl.fromLocalFile(os.path.abspath(path)))
+                sound.setSource(QUrl.fromLocalFile(self.sounds[name]))
                 sound.setVolume(0.8)
-                self.sounds[name] = sound
+                self.sound_effects[name] = sound
 
     def play_sound(self, name):
-        if name in self.sounds:
-            self.sounds[name].play()
+        if name not in self.sounds:
+            return
+        if sys.platform == "win32":
+            import winsound
+            try:
+                # Native Windows playback: plays immediately and reliably,
+                # unlike QSoundEffect which can defer/drop audio.
+                winsound.PlaySound(self.sounds[name], winsound.SND_FILENAME | winsound.SND_ASYNC)
+                return
+            except:
+                pass
+        if name in self.sound_effects:
+            self.sound_effects[name].play()
         
     def init_ui(self):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
@@ -213,6 +226,25 @@ class AdvancedAssistant(QMainWindow):
 
         self.btn_frame.hide()
         self.main_layout.addWidget(self.btn_frame, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        self.minimize_btn = QPushButton("—", self)
+        self.minimize_btn.setFixedSize(28, 28)
+        self.minimize_btn.setToolTip("Minimize to orb")
+        self.minimize_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.minimize_btn.setStyleSheet("""
+            QPushButton { background-color: rgba(212, 165, 116, 0.9); color: #3d2b1f; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; }
+            QPushButton:hover { background-color: #c9956b; }
+            QPushButton:pressed { background-color: #b8845a; }
+        """)
+        self.minimize_btn.clicked.connect(self.minimize_to_orb)
+        self.minimize_btn.hide()
+
+        self.header_row = QWidget(self)
+        header_layout = QHBoxLayout(self.header_row)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.addStretch()
+        header_layout.addWidget(self.minimize_btn)
+        self.main_layout.addWidget(self.header_row)
 
         input_style = """
             QLineEdit { background-color: #fff8f0; border: 1.5px solid #c9956b; border-radius: 12px; padding: 8px 12px; font-size: 11px; color: #3d2b1f; }
@@ -498,6 +530,7 @@ class AdvancedAssistant(QMainWindow):
         if hasattr(self, 'hide_timer'): self.hide_timer.stop()
         if hasattr(self, 'snooze_timer'): self.snooze_timer.stop()
         self.btn_frame.hide()
+        self.minimize_btn.show()
 
         if filename and os.path.exists(filename):
             self.movie = QMovie(filename)
@@ -554,6 +587,7 @@ class AdvancedAssistant(QMainWindow):
             self.setGeometry(screen.width() - win_w - 20, screen.height() - win_h - 40, win_w, win_h)
         else:
             self.bubble_label.hide()
+            self.minimize_btn.hide()
             self.current_alert_type = None
             self.current_alert_data = {}
 
@@ -736,6 +770,7 @@ class AdvancedAssistant(QMainWindow):
         self.btn_frame.hide()
         self.input_box.hide()
         self.send_btn.hide()
+        self.minimize_btn.hide()
 
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.setSpacing(0)
@@ -766,8 +801,7 @@ class AdvancedAssistant(QMainWindow):
         
         self.clearMask()
         self.main_layout.setContentsMargins(15, 10, 15, 10)
-        self.avatar_label.setFixedSize(180, 180)
-        
+        self.avatar_label.setFixedSize(180, 180)        
         avatar_shadow = QGraphicsDropShadowEffect()
         avatar_shadow.setBlurRadius(25)
         avatar_shadow.setXOffset(0)
@@ -783,6 +817,13 @@ class AdvancedAssistant(QMainWindow):
         self.set_state("assets/asking.gif", "Hi! What would you like? I can add tasks, reminders, goals, or just chat.", alert_type="summon")
         QTimer.singleShot(200, lambda: self.play_sound("waking"))
         self.reset_timer.start(30000)
+
+    def minimize_to_orb(self):
+        self.snooze_timer.stop()
+        self.reset_timer.stop()
+        self.hide_timer.stop()
+        self._enter_orb_mode()
+        self.show()
 
     def _on_typing(self):
         self.last_typing_time = datetime.now()

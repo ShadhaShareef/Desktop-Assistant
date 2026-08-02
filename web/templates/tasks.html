@@ -41,6 +41,7 @@
                 </div>
               </div>
               <span class="badge bg-accent-light text-white border px-2 py-1.5 rounded-3 fw-bold flex-shrink-0" style="font-size: 0.75rem; border-color: var(--border-color) !important;"><i class="bi bi-clock me-1 text-primary"></i> {{ t.get('Time (HH:MM)','') }}</span>
+              <a href="/tasks/delete/{{ loop.index0 }}" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm ms-2" data-item="this task" title="Delete" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"><i class="bi bi-trash"></i></a>
             </div>
             {% endfor %}
           </div>

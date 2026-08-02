@@ -139,11 +139,12 @@ The daily/weekly planners pull live context and include it automatically:
 - **Prep topics** due or in-progress (adds 45–60 min study blocks)
 
 ### GATE + Placement Prep
-- A **Roadmap** seeded with the full GATE CSE syllabus (75+ topics across 4 phases): Foundations (C/DSA/Engineering Math/Aptitude) → Core CS (Digital Logic, COA, OS, DBMS, Networks) → Theory + Algorithms (TOC, Compilers) → Placement Push (mocks, interviews, resume).
+- A **Roadmap** seeded with the full GATE CSE syllabus (160+ topics across 4 phases): Foundations (C/DSA/Engineering Math/Aptitude) → Core CS (Digital Logic, COA, OS, DBMS, Networks) → Theory + Algorithms (TOC, Compilers) → Placement Push (mocks, interviews, resume, **communication skills, group discussions, and interviewer-perspective subject deep-dives**).
+- **60+ GD awareness topics** across 8 categories (Technology, Business & Economy, Social Issues, Education, Environment, Current Affairs & Governance, Abstract, Career & Work) — each with a **perspective-notes** editor to build your stance, arguments, and delivery points.
 - Advance topics through `Not Started → In Progress → Revision → Done`; progress bars and dashboard % update instantly.
 - **Recommended Now** panel auto-picks your next topics (in-progress → revision → due-soon → next up), each one-click "add to today's tasks".
 - **Practice Log** tracks problems solved, study hours, and mock scores, with a daily streak counter.
-- Everything is mastery-based and self-updating — the planner always reads the freshest roadmap state.
+- Everything is mastery-based and self-updating — the planner always reads the freshest roadmap state. New topics are added to an existing roadmap without wiping progress.
 
 ### Deploy to Vercel
 ```bash

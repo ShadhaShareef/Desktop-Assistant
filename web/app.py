@@ -74,15 +74,16 @@ def _check_daily_reset(wb):
     try:
         daily = wb.worksheet("DailyTasks")
         tasks = _get_cached_records(daily)
-        completed_rows = []
+        all_rows = []
         pending_data = []
         for i, t in enumerate(tasks):
             status = t.get("Status", "").strip()
             if status == "Completed":
-                completed_rows.append(i + 2)
+                all_rows.append(i + 2)
             else:
                 pending_data.append(t)
-        for r in sorted(completed_rows, reverse=True):
+                all_rows.append(i + 2)
+        for r in sorted(all_rows, reverse=True):
             daily.delete_rows(r)
         if pending_data:
             cfg.update_acell("C1", json.dumps(pending_data))
@@ -108,17 +109,25 @@ def get_client():
         creds = ServiceAccountCredentials.from_json_keyfile_name(os.path.join(BASE_DIR, "credentials.json"), SCOPE)
     return gspread.authorize(creds)
 
+def _ensure_system_config(wb):
+    try:
+        cfg = wb.worksheet("SystemConfig")
+    except:
+        cfg = wb.add_worksheet("SystemConfig", rows=3, cols=6)
+        cfg.update("A1", [["0"]])
+        return
+    # Older versions created SystemConfig as a 1x1 grid; resize so the cells we
+    # use (A1..F1) are inside the grid.
+    if cfg.row_count < 3 or cfg.col_count < 6:
+        cfg.resize(max(cfg.row_count, 3), max(cfg.col_count, 6))
+
 def get_workbook():
     now = time.time()
     if _wb_cache["wb"] and _wb_cache["expires"] > now:
         return _wb_cache["wb"]
     client = get_client()
     wb = client.open("My Assistant")
-    try:
-        wb.worksheet("SystemConfig")
-    except:
-        s = wb.add_worksheet("SystemConfig", rows=1, cols=1)
-        s.update("A1", [["0"]])
+    _ensure_system_config(wb)
     _ensure_prep_tabs(wb)
     _wb_cache["wb"] = wb
     _wb_cache["expires"] = now + _WB_TTL
@@ -315,7 +324,88 @@ PREP_ROADMAP = [
     ("Phase 4 · Placement Push", "Placement Prep", "Mock technical interviews"),
     ("Phase 4 · Placement Push", "Placement Prep", "HR and behavioral interviews"),
     ("Phase 4 · Placement Push", "Placement Prep", "Aptitude speed drills"),
+    ("Phase 4 · Placement Push", "Communication", "Structured speaking: STAR and P.R.E.P methods"),
+    ("Phase 4 · Placement Push", "Communication", "Active listening and concise answers"),
+    ("Phase 4 · Placement Push", "Communication", "Self-introduction and 'tell me about yourself'"),
+    ("Phase 4 · Placement Push", "Communication", "Online/phone interview etiquette"),
+    ("Phase 4 · Placement Push", "Interview Skills", "Technical question approach (reason out loud)"),
+    ("Phase 4 · Placement Push", "Interview Skills", "Behavioral questions (STAR method)"),
+    ("Phase 4 · Placement Push", "Interview Skills", "HR questions: strengths, weaknesses, gaps, salary"),
+    ("Phase 4 · Placement Push", "Interview Skills", "Questions to ask the interviewer"),
+    ("Phase 4 · Placement Push", "Interview Skills", "Mock interviews (technical + HR)"),
+    ("Phase 4 · Placement Push", "Group Discussion", "GD roles: initiator, contributor, summarizer"),
+    ("Phase 4 · Placement Push", "Group Discussion", "Building arguments with data and examples"),
+    ("Phase 4 · Placement Push", "Group Discussion", "Current affairs and general knowledge practice"),
+    ("Phase 4 · Placement Push", "Group Discussion", "Mock group discussions"),
+    ("Phase 4 · Placement Push", "Interview Deep-Dive", "OS deep-dive: process/thread, deadlock, virtual memory"),
+    ("Phase 4 · Placement Push", "Interview Deep-Dive", "DBMS deep-dive: normalization, indexes, transactions"),
+    ("Phase 4 · Placement Push", "Interview Deep-Dive", "Networks deep-dive: TCP/UDP, DNS, HTTP/HTTPS"),
+    ("Phase 4 · Placement Push", "Interview Deep-Dive", "OOP/C deep-dive: memory, pointers, OOP principles"),
+    ("Phase 4 · Placement Push", "Interview Deep-Dive", "DSA deep-dive: complexity, edge cases, optimization"),
+    ("Phase 4 · Placement Push", "Interview Deep-Dive", "SQL practice: joins, aggregates, window functions"),
+    ("Phase 4 · Placement Push", "Interview Deep-Dive", "System design basics: scalability, databases, caching"),
+    ("Phase 4 · Placement Push", "GD: Technology", "AI vs human intelligence"),
+    ("Phase 4 · Placement Push", "GD: Technology", "Will AI replace software engineers?"),
+    ("Phase 4 · Placement Push", "GD: Technology", "Social media: regulate or self-govern?"),
+    ("Phase 4 · Placement Push", "GD: Technology", "Is India ready for autonomous vehicles?"),
+    ("Phase 4 · Placement Push", "GD: Technology", "5G/6G impact on India's economy"),
+    ("Phase 4 · Placement Push", "GD: Technology", "Cryptocurrency: regulate or ban?"),
+    ("Phase 4 · Placement Push", "GD: Technology", "Digital privacy in the age of personalization"),
+    ("Phase 4 · Placement Push", "GD: Technology", "Internet of Things and the smart home"),
+    ("Phase 4 · Placement Push", "GD: Technology", "Metaverse: hype or the future?"),
+    ("Phase 4 · Placement Push", "GD: Technology", "Should coding be mandatory for all engineers?"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Is India's startup ecosystem overvalued?"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Has UPI made India truly cashless?"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Manufacturing vs services: India's priority"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Gig economy: exploitation or empowerment?"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Work from home vs office: the future of work"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Globalisation: growth or cultural erosion?"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Make in India: challenges and opportunities"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Freelancing vs full-time job security"),
+    ("Phase 4 · Placement Push", "GD: Business & Economy", "Skill vs degree: what matters more?"),
+    ("Phase 4 · Placement Push", "GD: Social Issues", "Social media: informing or dividing youth?"),
+    ("Phase 4 · Placement Push", "GD: Social Issues", "Mental health awareness in India"),
+    ("Phase 4 · Placement Push", "GD: Social Issues", "Gender equality in the workplace"),
+    ("Phase 4 · Placement Push", "GD: Social Issues", "Reservation: helps or hurts India's progress?"),
+    ("Phase 4 · Placement Push", "GD: Social Issues", "Uniform Civil Code: the debate"),
+    ("Phase 4 · Placement Push", "GD: Social Issues", "Youth unemployment: causes and solutions"),
+    ("Phase 4 · Placement Push", "GD: Social Issues", "Digital divide: internet access for all?"),
+    ("Phase 4 · Placement Push", "GD: Social Issues", "Is technology making us less social?"),
+    ("Phase 4 · Placement Push", "GD: Education", "Are colleges producing industry-ready graduates?"),
+    ("Phase 4 · Placement Push", "GD: Education", "Online vs offline learning: has EdTech delivered?"),
+    ("Phase 4 · Placement Push", "GD: Education", "Engineering ethics as a mandatory subject"),
+    ("Phase 4 · Placement Push", "GD: Education", "Higher studies (MTech/MS) vs job: worth it?"),
+    ("Phase 4 · Placement Push", "GD: Education", "Open-book exams: pros and cons"),
+    ("Phase 4 · Placement Push", "GD: Education", "Soft skills vs technical skills in hiring"),
+    ("Phase 4 · Placement Push", "GD: Environment & Sustainability", "Climate change: India's role and responsibility"),
+    ("Phase 4 · Placement Push", "GD: Environment & Sustainability", "Electric vehicles vs hydrogen fuel cells"),
+    ("Phase 4 · Placement Push", "GD: Environment & Sustainability", "Nuclear energy: solution or risk?"),
+    ("Phase 4 · Placement Push", "GD: Environment & Sustainability", "Smart cities: progress or privacy nightmare?"),
+    ("Phase 4 · Placement Push", "GD: Environment & Sustainability", "Air pollution: causes, effects, solutions"),
+    ("Phase 4 · Placement Push", "GD: Environment & Sustainability", "Green energy transition and green jobs"),
+    ("Phase 4 · Placement Push", "GD: Environment & Sustainability", "Sustainability vs economic growth"),
+    ("Phase 4 · Placement Push", "GD: Current Affairs & Governance", "India's semiconductor push: realistic?"),
+    ("Phase 4 · Placement Push", "GD: Current Affairs & Governance", "Space exploration vs basic infrastructure"),
+    ("Phase 4 · Placement Push", "GD: Current Affairs & Governance", "Digital India: successes and challenges"),
+    ("Phase 4 · Placement Push", "GD: Current Affairs & Governance", "Data localisation and digital sovereignty"),
+    ("Phase 4 · Placement Push", "GD: Current Affairs & Governance", "Cashless society and the digital divide"),
+    ("Phase 4 · Placement Push", "GD: Current Affairs & Governance", "Doing business in India: ease vs reality"),
+    ("Phase 4 · Placement Push", "GD: Abstract Topics", "Is luck more important than hard work?"),
+    ("Phase 4 · Placement Push", "GD: Abstract Topics", "Hard work vs smart work"),
+    ("Phase 4 · Placement Push", "GD: Abstract Topics", "Money or happiness: what drives you?"),
+    ("Phase 4 · Placement Push", "GD: Abstract Topics", "Is the pen mightier than the keyboard?"),
+    ("Phase 4 · Placement Push", "GD: Abstract Topics", "Do deadlines destroy creativity?"),
+    ("Phase 4 · Placement Push", "GD: Abstract Topics", "Failure: a stepping stone or a setback?"),
+    ("Phase 4 · Placement Push", "GD: Abstract Topics", "Is the glass half full or half empty?"),
+    ("Phase 4 · Placement Push", "GD: Career & Work", "Impact vs income: what to chase in your career?"),
+    ("Phase 4 · Placement Push", "GD: Career & Work", "Startups vs established companies for learning"),
+    ("Phase 4 · Placement Push", "GD: Career & Work", "GitHub vs GPA: what should companies judge?"),
+    ("Phase 4 · Placement Push", "GD: Career & Work", "Leader or follower: which is more valuable?"),
+    ("Phase 4 · Placement Push", "GD: Career & Work", "Work-life balance in the tech industry"),
+    ("Phase 4 · Placement Push", "GD: Career & Work", "Passion as a career strategy"),
 ]
+
+PREP_SEED_VERSION = 3
 
 def _ensure_prep_tabs(wb):
     try:
@@ -323,27 +413,31 @@ def _ensure_prep_tabs(wb):
     except:
         roadmap = wb.add_worksheet("Roadmap", rows=len(PREP_ROADMAP) + 2, cols=6)
         roadmap.append_row(["Phase", "Subject", "Topic", "Status", "Due Date", "Notes"])
-    all_values = roadmap.get_all_values()
-    seed_topics = {t for _, _, t in PREP_ROADMAP}
-    # Rebuild if empty or if a previous seed was interrupted mid-write (429).
-    is_incomplete_seed = (
-        len(all_values) > 1
-        and len(all_values) - 1 < len(PREP_ROADMAP)
-        and all(len(r) >= 3 and r[2] in seed_topics for r in all_values[1:])
-    )
-    if len(all_values) <= 1 or is_incomplete_seed:
-        if is_incomplete_seed:
-            roadmap.clear()
-            roadmap.append_row(["Phase", "Subject", "Topic", "Status", "Due Date", "Notes"])
-        # Seed the whole syllabus in ONE batched write request to stay under
-        # the Sheets API write quota (60 writes/min per user).
-        seed_rows = [[phase, subject, topic, "Not Started", "", ""] for phase, subject, topic in PREP_ROADMAP]
-        roadmap.append_rows(seed_rows, value_input_option="USER_ENTERED")
     try:
         wb.worksheet("PracticeLog")
     except:
         s = wb.add_worksheet("PracticeLog", rows=10, cols=7)
         s.append_row(["Date", "Subject", "Problems Solved", "Study Hours", "Mock Score", "Mock Total", "Notes"])
+
+    # Versioned additive seeding: on a new seed version, append any topics from
+    # the current syllabus that are missing (e.g. newly added subjects), without
+    # touching existing rows or wiping progress. Batched to stay under the
+    # Sheets API write quota (60 writes/min per user).
+    cfg = wb.worksheet("SystemConfig")
+    try:
+        seeded_ver = int((cfg.acell("E1").value or "0").strip() or "0")
+    except:
+        seeded_ver = 0
+    if seeded_ver < PREP_SEED_VERSION:
+        all_values = roadmap.get_all_values()
+        existing = {r[2].strip() for r in all_values[1:] if len(r) >= 3}
+        to_add = [row for row in PREP_ROADMAP if row[2] not in existing]
+        if to_add:
+            roadmap.append_rows(
+                [[phase, subject, topic, "Not Started", "", ""] for phase, subject, topic in to_add],
+                value_input_option="USER_ENTERED",
+            )
+        cfg.update_acell("E1", str(PREP_SEED_VERSION))
 
 def _prep_summary():
     roadmap = get_sheet("Roadmap")
@@ -543,6 +637,18 @@ def tasks_toggle(row):
         flash("Task updated!", "success")
     return redirect(url_for("tasks"))
 
+@app.route("/tasks/delete/<int:row>")
+def tasks_delete(row):
+    wb = get_workbook()
+    daily = wb.worksheet("DailyTasks")
+    records = _get_cached_records(daily)
+    if 0 <= row < len(records):
+        daily.delete_rows(row + 2)
+        _ping(wb)
+        _clear_cache("DailyTasks")
+        flash("Task deleted!", "success")
+    return redirect(url_for("tasks"))
+
 @app.route("/tasks/keep-old")
 def tasks_keep_old():
     wb = get_workbook()
@@ -552,13 +658,26 @@ def tasks_keep_old():
         try:
             pending = json.loads(raw)
             daily = wb.worksheet("DailyTasks")
-            new_rows = [["Pending", t.get("Time", ""), t.get("Task", "")] for t in pending]
+            existing = _get_cached_records(daily)
+            existing_keys = {
+                (r.get("Time (HH:MM)", "").strip().lower(), r.get("Task", "").strip().lower())
+                for r in existing
+            }
+            new_rows = []
+            kept = 0
+            for t in pending:
+                key = (t.get("Time (HH:MM)", "").strip().lower(), t.get("Task", "").strip().lower())
+                if key in existing_keys:
+                    continue
+                new_rows.append(["Pending", t.get("Time (HH:MM)", ""), t.get("Task", "")])
+                existing_keys.add(key)
+                kept += 1
             if new_rows:
                 daily.append_rows(new_rows, value_input_option="USER_ENTERED")
             cfg.update_acell("C1", "")
             _ping(wb)
             _clear_cache("DailyTasks")
-            flash(f"Kept {len(pending)} task(s) from yesterday!", "success")
+            flash(f"Kept {kept} task(s) from yesterday!", "success")
         except:
             flash("Could not restore tasks.", "danger")
     return redirect(url_for("tasks"))
@@ -1021,6 +1140,19 @@ def prep_topic_advance(row):
         _ping(wb)
         _clear_cache("Roadmap")
         flash(f"Topic marked: {nxt}", "success")
+    return redirect(url_for("prep"))
+
+@app.route("/prep/topic/<int:row>/notes", methods=["POST"])
+def prep_topic_notes(row):
+    wb = get_workbook()
+    roadmap = wb.worksheet("Roadmap")
+    records = _get_cached_records(roadmap)
+    if 0 <= row < len(records):
+        notes = request.form.get("notes", "").strip()
+        roadmap.update_acell(f"F{row + 2}", notes)
+        _ping(wb)
+        _clear_cache("Roadmap")
+        flash("Notes saved!", "success")
     return redirect(url_for("prep"))
 
 @app.route("/prep/topic/<int:row>/delete")

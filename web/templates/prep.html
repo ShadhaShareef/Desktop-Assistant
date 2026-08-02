@@ -91,9 +91,15 @@
             {% set badge_style = "bg-accent-light text-muted-dim" %}
           {% endif %}
           <div class="d-flex align-items-center gap-2 py-2 border-bottom" style="border-color: var(--border-color) !important;">
-            <span class="flex-grow-1 text-white text-wrap" style="font-size: 0.88rem; min-width: 0;">{{ t.get('Topic','') }}</span>
+            <div class="flex-grow-1" style="min-width: 0;">
+              <div class="text-white text-wrap" style="font-size: 0.88rem;">{{ t.get('Topic','') }}</div>
+              {% if t.get('Notes','') %}
+                <small class="text-muted-dim" style="font-size: 0.7rem;"><i class="bi bi-chat-quote me-1 text-primary"></i>{{ t.get('Notes','') }}</small>
+              {% endif %}
+            </div>
             <span class="badge {{ badge_style }} fw-bold px-2 py-1 rounded-3" style="font-size: 0.62rem; letter-spacing: 0.3px; white-space: nowrap;">{{ st }}</span>
             <div class="d-flex align-items-center gap-1 flex-shrink-0">
+              <a href="#" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Perspective notes" data-notes="{{ t.get('Notes','') }}" onclick="editNotes('{{ t['_row'] }}', this)" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-pencil"></i></a>
               <a href="/prep/topic/{{ t['_row'] }}/advance" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Advance status" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-arrow-repeat"></i></a>
               <a href="/prep/topic/{{ t['_row'] }}/today" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Add to today's tasks" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-plus-circle"></i></a>
               <a href="/prep/topic/{{ t['_row'] }}/delete" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm" data-item="this topic" title="Remove" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-trash"></i></a>
@@ -243,5 +249,32 @@
     {% endif %}
   </div>
 </div>
+
+<script>
+  function editNotes(row, btn) {
+    const current = btn.getAttribute('data-notes') || '';
+    Swal.fire({
+      title: 'Perspective notes',
+      text: 'Write your view, key arguments, and delivery points for this topic.',
+      input: 'textarea',
+      inputValue: current,
+      inputPlaceholder: 'e.g. My stance: ... because ... Example: ... Counter-argument: ...',
+      background: '#161b2c',
+      color: '#ffffff',
+      confirmButtonText: 'Save',
+      showCancelButton: true,
+      cancelButtonText: 'Cancel',
+      customClass: { input: 'form-control' }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch('/prep/topic/' + row + '/notes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'notes=' + encodeURIComponent(result.value || '')
+        }).then(() => { window.location.reload(); });
+      }
+    });
+  }
+</script>
 
 {% endblock %}
