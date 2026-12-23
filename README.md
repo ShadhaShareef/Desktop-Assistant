@@ -155,6 +155,7 @@ Set these environment variables in the Vercel dashboard:
 - `GOOGLE_CREDS` — full JSON string of your service account key
 - `GEMINI_API_KEY` — your Gemini API key
 - `FLASK_SECRET_KEY` — a random string for Flask sessions
+- `APP_PASSWORD` — optional Basic-auth password; set it to protect your deployed app (the web app is publicly accessible if omitted)
 
 The web app shares the same `"My Assistant"` Google Sheet as the desktop app — both can run side-by-side.
 

@@ -22,7 +22,7 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY", os.urandom(24).hex())
 def _require_basic_auth():
     expected = os.environ.get("APP_PASSWORD")
     if not expected:
-        return "Assistant is locked: APP_PASSWORD is not configured.", 503
+        return None
     auth = request.authorization
     if auth and hmac.compare_digest(str(auth.password or ""), expected):
         return None
