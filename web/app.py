@@ -1,6 +1,9 @@
 import os
+import hmac
 import json
+import re
 import time
+import uuid
 import gspread
 from oauth2client.service_account import ServiceAccountCredentials
 from flask import Flask, render_template, request, redirect, url_for, flash
@@ -14,6 +17,20 @@ except:
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", os.urandom(24).hex())
+
+@app.before_request
+def _require_basic_auth():
+    expected = os.environ.get("APP_PASSWORD")
+    if not expected:
+        return "Assistant is locked: APP_PASSWORD is not configured.", 503
+    auth = request.authorization
+    if auth and hmac.compare_digest(str(auth.password or ""), expected):
+        return None
+    return (
+        "Authentication required",
+        401,
+        {"WWW-Authenticate": 'Basic realm="My Assistant", charset="UTF-8"'},
+    )
 
 SCOPE = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -418,6 +435,16 @@ def _ensure_prep_tabs(wb):
     except:
         s = wb.add_worksheet("PracticeLog", rows=10, cols=7)
         s.append_row(["Date", "Subject", "Problems Solved", "Study Hours", "Mock Score", "Mock Total", "Notes"])
+    try:
+        wb.worksheet("PrepPlan")
+    except:
+        s = wb.add_worksheet("PrepPlan", rows=120, cols=10)
+        s.append_row(["Day", "Date", "Subject", "Topic", "Kind", "Minutes", "Status", "Level", "Score", "Notes"])
+    try:
+        wb.worksheet("PrepResources")
+    except:
+        s = wb.add_worksheet("PrepResources", rows=30, cols=5)
+        s.append_row(["Subject", "Topic", "Type", "Title", "URL"])
 
     # Versioned additive seeding: on a new seed version, append any topics from
     # the current syllabus that are missing (e.g. newly added subjects), without
@@ -442,8 +469,17 @@ def _ensure_prep_tabs(wb):
 def _prep_summary():
     roadmap = get_sheet("Roadmap")
     practice = get_sheet("PracticeLog")
+    plan_ws = get_sheet("PrepPlan")
+    res_ws = get_sheet("PrepResources")
     rows = _get_cached_records(roadmap) if roadmap else []
     prac = _get_cached_records(practice) if practice else []
+    plan_rows = _get_cached_records(plan_ws) if plan_ws else []
+    user_resources_raw = _get_cached_records(res_ws) if res_ws else []
+    user_resources = []
+    for i, r in enumerate(user_resources_raw):
+        rr = dict(r)
+        rr["_row"] = i
+        user_resources.append(rr)
 
     subjects = {}
     order = []
@@ -453,8 +489,9 @@ def _prep_summary():
             continue
         r = dict(r)
         r["_row"] = row_idx
+        r["_weight"] = GATE_WEIGHTS.get(subj, 0)
         if subj not in subjects:
-            subjects[subj] = {"name": subj, "total": 0, "done": 0, "inprogress": 0, "topics": []}
+            subjects[subj] = {"name": subj, "total": 0, "done": 0, "inprogress": 0, "topics": [], "weight": GATE_WEIGHTS.get(subj, 0)}
             order.append(subj)
         st = r.get("Status", "Not Started").strip()
         subjects[subj]["total"] += 1
@@ -477,25 +514,39 @@ def _prep_summary():
             seen.add(key)
             recommended.append(r)
 
+    # In-progress/revision first
     for row_idx, r in enumerate(rows):
         if r.get("Status", "").strip() in ("In Progress", "Revision"):
-            _add(dict(r, _row=row_idx))
+            rr = dict(r, _row=row_idx)
+            rr["_weight"] = GATE_WEIGHTS.get(rr.get("Subject", "").strip(), 0)
+            _add(rr)
+    # Due soon
     for row_idx, r in enumerate(rows):
         d = r.get("Due Date", "").strip()
         if d and r.get("Status", "").strip() != "Done":
             try:
                 rem = (datetime.strptime(d, "%Y-%m-%d").date() - today).days
                 if 0 <= rem <= 7:
-                    _add(dict(r, _row=row_idx))
+                    rr = dict(r, _row=row_idx)
+                    rr["_weight"] = GATE_WEIGHTS.get(rr.get("Subject", "").strip(), 0)
+                    _add(rr)
             except:
                 pass
-    phase_order = {}
-    for idx, r in enumerate(rows):
-        p = r.get("Phase", "").strip()
-        phase_order.setdefault(p, idx)
-    for global_idx, r in sorted(enumerate(rows), key=lambda x: phase_order.get(x[1].get("Phase", "").strip(), 999)):
+    # GATE-weighted not-started topics first, then others
+    not_started = []
+    for global_idx, r in enumerate(rows):
         if r.get("Status", "").strip() == "Not Started":
-            _add(dict(r, _row=global_idx))
+            rr = dict(r, _row=global_idx)
+            rr["_weight"] = GATE_WEIGHTS.get(rr.get("Subject", "").strip(), 0)
+            not_started.append(rr)
+    def _roi_key(x):
+        subj = x.get("Subject", "")
+        roi = 0 if subj in MAX_ROI_SUBJECTS else 1
+        fnd = FOUNDATION_FIRST.index(subj) if subj in FOUNDATION_FIRST else 99
+        return (roi, fnd, -x.get("_weight", 0), x.get("Topic", ""))
+    not_started.sort(key=_roi_key)
+    for rr in not_started:
+        _add(rr)
 
     dates = set()
     for p in prac:
@@ -531,10 +582,65 @@ def _prep_summary():
         recent_practice.append(p)
     recent_practice.reverse()
 
-    return {"rows": rows, "subjects": [subjects[s] for s in order], "total": total, "done": done,
+    # Plan parsing
+    plan = []
+    for i, p in enumerate(plan_rows):
+        pr = dict(p)
+        pr["_row"] = i
+        plan.append(pr)
+    today_str = today.strftime("%Y-%m-%d")
+    today_plan = [p for p in plan if str(p.get("Date", "")).strip() == today_str]
+    revision_cues = []
+    for p in plan:
+        try:
+            d = datetime.strptime(str(p.get("Date", "")).strip(), "%Y-%m-%d").date()
+        except:
+            continue
+        for lag in (1, 7, 21):
+            rd = d + timedelta(days=lag)
+            if rd == today and p.get("Subject") in MAX_ROI_SUBJECTS:
+                revision_cues.append({"subject": p.get("Subject", ""), "topic": p.get("Topic", ""), "lag": lag, "day": p.get("Day", "")})
+    next_pending = next((p for p in plan if str(p.get("Status", "")).strip().lower() not in ("done", "completed", "skipped")), None)
+
+    # Determine current topic for diagnostic: prefer next_pending, else top recommended
+    current = None
+    if next_pending:
+        current = {"subject": next_pending.get("Subject", ""), "topic": next_pending.get("Topic", ""), "row": None, "from_plan": True, "plan_row": next_pending.get("_row")}
+        # find roadmap row
+        for rr in rows:
+            if rr.get("Subject", "").strip() == current["subject"] and rr.get("Topic", "").strip() == current["topic"]:
+                # find its index
+                pass
+        for idx, rr in enumerate(rows):
+            if rr.get("Subject", "").strip() == current["subject"] and rr.get("Topic", "").strip() == current["topic"]:
+                current["row"] = idx
+                break
+    if not current and recommended:
+        r0 = recommended[0]
+        current = {"subject": r0.get("Subject", ""), "topic": r0.get("Topic", ""), "row": r0.get("_row"), "from_plan": False, "plan_row": None}
+
+    current_resources = None
+    current_questions = []
+    if current and current.get("subject") and current.get("topic"):
+        current_resources = _topic_resources(current["subject"], current["topic"], user_resources)
+        current_questions = _diagnostic_questions_for(current["subject"], current["topic"])
+
+    subjects_sorted = [subjects[s] for s in order]
+    for s in subjects_sorted:
+        s["gate"] = s["name"] in GATE_WEIGHTS
+        s["weight"] = GATE_WEIGHTS.get(s["name"], 0)
+        s["roi"] = s["name"] in MAX_ROI_SUBJECTS
+    subjects_sorted.sort(key=lambda s: (0 if s["roi"] else 1, FOUNDATION_FIRST.index(s["name"]) if s["name"] in FOUNDATION_FIRST else 99, s["name"]))
+
+    return {"rows": rows, "subjects": subjects_sorted, "total": total, "done": done,
             "overall": overall, "recommended": recommended[:12], "streak": streak,
             "total_problems": total_problems, "total_hours": round(total_hours, 1), "latest_mock": latest_mock,
-            "recent_practice": recent_practice[:10]}
+            "recent_practice": recent_practice[:10],
+            "plan": plan, "today_plan": today_plan, "next_pending": next_pending, "revision_cues": revision_cues,
+            "current": current, "current_resources": current_resources, "current_questions": current_questions,
+            "user_resources": user_resources, "free_test_papers": FREE_TEST_PAPERS,
+            "general_resources": GENERAL_GATE_RESOURCES,
+            "gate_weights": GATE_WEIGHTS, "today": today_str}
 
 def _context_prep():
     summary = _prep_summary()
@@ -542,6 +648,494 @@ def _context_prep():
         return "none"
     parts = [f"{r.get('Subject','')}: {r.get('Topic','')} ({r.get('Status','').strip()})" for r in summary["recommended"]]
     return "; ".join(parts)
+
+
+GATE_WEIGHTS = {
+    "Engineering Math": 13,
+    "Digital Logic": 6,
+    "Computer Organization": 8,
+    "Programming & DSA": 15,
+    "Algorithms": 7,
+    "Theory of Computation": 9,
+    "Compiler Design": 4,
+    "Operating Systems": 9,
+    "Databases": 7,
+    "Computer Networks": 8,
+    "Aptitude": 15,
+}
+
+MAX_ROI_SUBJECTS = {
+    "Aptitude",
+    "Engineering Math",
+    "Programming & DSA",
+    "Operating Systems",
+    "Databases",
+    "Computer Networks",
+    "Algorithms",
+    "Theory of Computation",
+    "Computer Organization",
+    "Digital Logic",
+}
+
+FOUNDATION_FIRST = [
+    "Programming & DSA",
+    "Engineering Math",
+    "Aptitude",
+    "Operating Systems",
+    "Databases",
+    "Computer Networks",
+    "Digital Logic",
+    "Computer Organization",
+    "Theory of Computation",
+    "Algorithms",
+]
+
+GATE_SUBJECT_RESOURCES = {
+    "Engineering Math": {
+        "videos": [
+            {"title": "GATE Engineering Mathematics - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiFjZP4z1_3Kr3m3J5wu5Q8V"},
+            {"title": "Discrete Mathematics - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRhqJPDXcvYlLfXPh37L89g3"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks GATE Maths Notes", "url": "https://www.geeksforgeeks.org/gate-cs-notes-gq/"},
+            {"title": "GateOverflow Engineering Maths", "url": "https://gateoverflow.in/tag/engineering-mathematics"},
+        ],
+        "tests": [
+            {"title": "GATE Overflow PYQ - Engg Maths", "url": "https://gateoverflow.in/questions/mathematics"},
+            {"title": "Official GATE Previous Papers", "url": "https://gate2026.iitg.ac.in/download.html"},
+        ],
+    },
+    "Digital Logic": {
+        "videos": [
+            {"title": "Digital Logic - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiGmXg4NoX6R31AsC5LeCPHe"},
+            {"title": "Digital Electronics - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRjMH3mWf6kwqiTbT798eAOm"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks Digital Logic Notes", "url": "https://www.geeksforgeeks.org/digital-logic-logic-gates-gq/"},
+            {"title": "GateOverflow Digital Logic", "url": "https://gateoverflow.in/tag/digital-logic"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - Digital Logic (GO)", "url": "https://gateoverflow.in/questions/digital-logic"},
+            {"title": "GeeksforGeeks DL Quiz", "url": "https://www.geeksforgeeks.org/digital-logic-gq/"},
+        ],
+    },
+    "Computer Organization": {
+        "videos": [
+            {"title": "COA - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiHMonh3G6QNKq53C6oNXGrX"},
+            {"title": "Computer Organization - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRgLLlzdgiTUKULKJPYc0A4q"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks COA Notes", "url": "https://www.geeksforgeeks.org/computer-organization-and-architecture-tutorials/"},
+            {"title": "GateOverflow COA", "url": "https://gateoverflow.in/tag/co-and-architecture"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - COA (GO)", "url": "https://gateoverflow.in/questions/co-and-architecture"},
+            {"title": "GeeksforGeeks COA Quiz", "url": "https://www.geeksforgeeks.org/computer-organization-and-architecture-gq/"},
+        ],
+    },
+    "Programming & DSA": {
+        "videos": [
+            {"title": "C Programming - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRggZZgYpPMUxdY1CYkZtARR"},
+            {"title": "Data Structures - Jenny's Lectures", "url": "https://www.youtube.com/playlist?list=PLdo5W4Nhv31bbKJzrsKfMpo_grxuLl8LU"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks DSA Tutorial", "url": "https://www.geeksforgeeks.org/learn-data-structures-and-algorithms-dsa-tutorial/"},
+            {"title": "GateOverflow Programming & DS", "url": "https://gateoverflow.in/tag/programming-in-c"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - Programming/DS (GO)", "url": "https://gateoverflow.in/questions/programming-in-c"},
+            {"title": "GeeksforGeeks DS Quiz", "url": "https://www.geeksforgeeks.org/data-structure-gq/"},
+        ],
+    },
+    "Algorithms": {
+        "videos": [
+            {"title": "Algorithms - Abdul Bari", "url": "https://www.youtube.com/playlist?list=PLDN4rrl48XKpZkf03iYFl-O29szjTrs_O"},
+            {"title": "Algorithms - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiHcmS4i14bI0VrMbZTUvlTa"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks Algorithms", "url": "https://www.geeksforgeeks.org/fundamentals-of-algorithms/"},
+            {"title": "GateOverflow Algorithms", "url": "https://gateoverflow.in/tag/algorithms"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - Algorithms (GO)", "url": "https://gateoverflow.in/questions/algorithms"},
+            {"title": "GeeksforGeeks Algo Quiz", "url": "https://www.geeksforgeeks.org/algorithms-gq/"},
+        ],
+    },
+    "Theory of Computation": {
+        "videos": [
+            {"title": "TOC - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiFM9Lj5G9G_76adtyb4ef7i"},
+            {"title": "TOC - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRgp46KUv4ZY69yXmpwKOIev"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks TOC Notes", "url": "https://www.geeksforgeeks.org/theory-of-computation-automata-tutorials/"},
+            {"title": "GateOverflow TOC", "url": "https://gateoverflow.in/tag/theory-of-computation"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - TOC (GO)", "url": "https://gateoverflow.in/questions/theory-of-computation"},
+            {"title": "GeeksforGeeks TOC Quiz", "url": "https://www.geeksforgeeks.org/theory-of-computation-gq/"},
+        ],
+    },
+    "Compiler Design": {
+        "videos": [
+            {"title": "Compiler Design - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiEKtKSIHYusizkESC42diyc"},
+            {"title": "Compiler Design - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRjT3oJxFXRgjPNzeS-LFY-q"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks Compiler Design", "url": "https://www.geeksforgeeks.org/compiler-design-tutorials/"},
+            {"title": "GateOverflow Compiler Design", "url": "https://gateoverflow.in/tag/compiler-design"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - Compiler Design (GO)", "url": "https://gateoverflow.in/questions/compiler-design"},
+            {"title": "GeeksforGeeks Compiler Quiz", "url": "https://www.geeksforgeeks.org/compiler-design-gq/"},
+        ],
+    },
+    "Operating Systems": {
+        "videos": [
+            {"title": "OS - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p"},
+            {"title": "OS - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRiVhbXDGLXDk_OQAeuVcp2O"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks OS Notes", "url": "https://www.geeksforgeeks.org/operating-systems/"},
+            {"title": "GateOverflow OS", "url": "https://gateoverflow.in/tag/operating-system"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - OS (GO)", "url": "https://gateoverflow.in/questions/operating-system"},
+            {"title": "GeeksforGeeks OS Quiz", "url": "https://www.geeksforgeeks.org/operating-systems-gq/"},
+        ],
+    },
+    "Databases": {
+        "videos": [
+            {"title": "DBMS - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiFAN6I8CuViBuCdJgiOkT2Y"},
+            {"title": "DBMS - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRi_CUQ-FXxgzKQ1dwr_ZJWZ"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks DBMS Notes", "url": "https://www.geeksforgeeks.org/dbms/"},
+            {"title": "GateOverflow Databases", "url": "https://gateoverflow.in/tag/databases"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - DBMS (GO)", "url": "https://gateoverflow.in/questions/databases"},
+            {"title": "GeeksforGeeks DBMS Quiz", "url": "https://www.geeksforgeeks.org/dbms-gq/"},
+        ],
+    },
+    "Computer Networks": {
+        "videos": [
+            {"title": "Computer Networks - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiGFBD2-2joCpWOLUrDLvVV_"},
+            {"title": "Computer Networks - Neso Academy", "url": "https://www.youtube.com/playlist?list=PLBlnK6fEyqRgMCUAG0XRw78UA8qnv6jEx"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks CN Notes", "url": "https://www.geeksforgeeks.org/computer-network-tutorials/"},
+            {"title": "GateOverflow CN", "url": "https://gateoverflow.in/tag/computer-networks"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - CN (GO)", "url": "https://gateoverflow.in/questions/computer-networks"},
+            {"title": "GeeksforGeeks CN Quiz", "url": "https://www.geeksforgeeks.org/computer-networks-gq/"},
+        ],
+    },
+    "Aptitude": {
+        "videos": [
+            {"title": "GATE Aptitude - Gate Smashers", "url": "https://www.youtube.com/playlist?list=PLxCzCOWd7aiGmXg4NoX6R31AsC5LeCPHe"},
+            {"title": "Aptitude - Feel Free to Learn", "url": "https://www.youtube.com/playlist?list=PLpyc33gOcbVA4qXMoQ5vmhefTruk5t9lt"},
+        ],
+        "notes": [
+            {"title": "GeeksforGeeks Aptitude", "url": "https://www.geeksforgeeks.org/aptitude-questions-and-answers/"},
+            {"title": "IndiaBix Aptitude (free)", "url": "https://www.indiabix.com/"},
+        ],
+        "tests": [
+            {"title": "GATE PYQs - General Aptitude (GO)", "url": "https://gateoverflow.in/questions/general-aptitude"},
+            {"title": "IndiaBix Practice Tests", "url": "https://www.indiabix.com/online-test/aptitude-test/"},
+        ],
+    },
+}
+
+FREE_TEST_PAPERS = [
+    {"title": "Official GATE Previous Year Papers (IIT)", "url": "https://gate2026.iitg.ac.in/download.html", "note": "Official papers + answer keys"},
+    {"title": "GateOverflow Previous Year Questions", "url": "https://gateoverflow.in/questions", "note": "Topic-wise PYQs with community answers"},
+    {"title": "GeeksforGeeks GATE CS PYQs", "url": "https://www.geeksforgeeks.org/gate-cs-previous-year-question-papers/", "note": "Year-wise papers with solutions"},
+    {"title": "GATE CSE Topic-wise Tests (GeeksforGeeks)", "url": "https://www.geeksforgeeks.org/gate-cs-notes-gq/", "note": "Free subject/topic quizzes"},
+    {"title": "NPTEL GATE Portal (Mock Tests)", "url": "https://gate.nptel.ac.in/", "note": "Free mock tests by IITs/NPTEL"},
+]
+
+GENERAL_GATE_RESOURCES = [
+    {"title": "GATE & CSE Resources - Gate Notes (GitHub)", "url": "https://github.com/baquer/GATE-and-CSE-Resources-for-Students/tree/master/Gate_Notes", "note": "Community-collected GATE notes/PDFs by subject"},
+    {"title": "GATE CSE Resource Tracker (Google Sheet)", "url": "https://docs.google.com/spreadsheets/d/1As59CVH3AVzfKhK0t_Aw3rmF6RY9i2E-e0q2r349LwA/edit?gid=634347005#gid=634347005", "note": "Structured topic/resource sheet"},
+]
+
+
+def _is_gate_topic(subject, topic):
+    gd_prefixes = ("GD:", "Interview", "Communication", "Group Discussion", "Placement Prep")
+    if subject in ("Communication", "Group Discussion", "Interview Skills", "Interview Deep-Dive", "Placement Prep"):
+        return False
+    if subject.startswith("GD"):
+        return False
+    return subject in GATE_WEIGHTS or subject in ("Programming & DSA", "Engineering Math", "Aptitude", "Algorithms", "Databases")
+
+
+def _topic_resources(subject, topic, user_resources=None):
+    base = GATE_SUBJECT_RESOURCES.get(subject, {"videos": [], "notes": [], "tests": []})
+    merged = {
+        "videos": list(base.get("videos", [])),
+        "notes": list(base.get("notes", [])),
+        "tests": list(base.get("tests", [])),
+        "custom": [],
+    }
+    topic_l = (topic or "").lower()
+    for r in (user_resources or []):
+        if (r.get("Subject", "").strip().lower() == (subject or "").lower()
+                and (not r.get("Topic", "").strip() or r.get("Topic", "").strip().lower() == topic_l)):
+            merged["custom"].append(r)
+    return merged
+
+
+def _diagnostic_questions_for(subject, topic):
+    bank = {
+        ("Programming & DSA", "arrays and strings"): [
+            "Can you explain how arrays are laid out in memory and compute an element address?",
+            "Can you implement two-pointer or sliding-window techniques without hints?",
+            "Can you analyze time/space complexity of your string/array solution?",
+        ],
+        ("Operating Systems", "deadlocks"): [
+            "Can you state the 4 necessary conditions for deadlock?",
+            "Can you detect a deadlock using a resource allocation graph or Banker's algorithm?",
+            "Can you explain prevention vs avoidance vs detection/recovery?",
+        ],
+        ("Databases", "normalization and functional dependencies"): [
+            "Can you compute closure of an attribute set?",
+            "Can you decompose a relation into 3NF/BCNF and check lossless join?",
+            "Can you identify candidate keys from a set of FDs?",
+        ],
+    }
+    key = (subject, (topic or "").strip().lower())
+    if key in bank:
+        return bank[key]
+    return [
+        f"Can you define the core concepts of '{topic}' clearly?",
+        f"Can you solve a basic GATE-level problem on '{topic}' without notes?",
+        f"Can you explain common pitfalls and edge cases for '{topic}'?",
+    ]
+
+
+_DIAGNOSTICS = {}
+_DIAGNOSTIC_TTL = 3600
+
+DIAGNOSTIC_PLANS = {
+    "beginner": {
+        "minutes": 30,
+        "label": "Foundation repair",
+        "kind": "Learn + PYQs",
+        "retest": "after 2 days",
+        "summary": "Watch one concept video, rewrite formulas/definitions, then solve 5 basic PYQs.",
+        "steps": [
+            "10 min: watch/read the core concept only",
+            "10 min: write formulas, definitions and one worked example",
+            "10 min: solve basic PYQs with hints allowed",
+            "Recheck the same topic after 2 days",
+        ],
+    },
+    "intermediate": {
+        "minutes": 35,
+        "label": "PYQ strengthening",
+        "kind": "PYQs + Revise",
+        "retest": "after 4 days",
+        "summary": "Quick concept recap, then solve 8 mixed PYQs and review every error.",
+        "steps": [
+            "5 min: recall formulas/definitions without notes",
+            "20 min: solve 8 mixed PYQs without hints",
+            "10 min: classify errors (concept / calculation / misread)",
+            "Recheck the same topic after 4 days",
+        ],
+    },
+    "strong": {
+        "minutes": 25,
+        "label": "Timed PYQ polish",
+        "kind": "Timed PYQs",
+        "retest": "after 7 days",
+        "summary": "Skip long theory. Do timed PYQs, analyse traps, then keep it in spaced revision.",
+        "steps": [
+            "15 min: solve 6 PYQs under time",
+            "10 min: review only wrong/guessed questions",
+            "Add this topic to D+7 revision",
+            "Move to the next high-ROI topic",
+        ],
+    },
+}
+
+
+def _get_diagnostic(token):
+    token = (token or "").strip()
+    if not token:
+        return None
+    rec = _DIAGNOSTICS.get(token)
+    if not rec:
+        return None
+    if rec.get("expires", 0) < time.time():
+        _DIAGNOSTICS.pop(token, None)
+        return None
+    return rec
+
+
+def _diagnostic_prompt(subject, topic):
+    return (
+        f"Create a short GATE CSE diagnostic quiz for the single topic: '{topic}' in '{subject}'.\n"
+        f"Generate exactly 4 multiple-choice questions, original but GATE-style.\n"
+        f"Coverage must be: (1) core concept/definition, (2) basic numerical or application, "
+        f"(3) common pitfall/edge case, (4) higher-order GATE-style twist.\n"
+        f"Each question must be answerable from standard GATE CSE preparation material.\n"
+        f"Make options plausible and concise. Exactly 4 options per question. Exactly one correct option.\n"
+        f"Use answer_index as a zero-based integer: 0 for first option, 1 for second, 2 for third, 3 for fourth.\n"
+        f"Before finalizing each answer, mentally verify it. Explanation must include brief reasoning.\n"
+        f"Respond ONLY with valid JSON, no markdown, no backticks:\n"
+        f"{{\"questions\":[{{\"question\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"answer_index\":0,\"explanation\":\"...\"}}]}}"
+    )
+
+
+def _sanitize_diagnostic(raw, subject, topic):
+    parsed = _extract_json(raw)
+    if not isinstance(parsed, dict):
+        return []
+    questions = parsed.get("questions") or parsed.get("items") or []
+    if not isinstance(questions, list):
+        return []
+    cleaned = []
+    for item in questions:
+        if not isinstance(item, dict):
+            continue
+        question = str(item.get("question") or item.get("q") or "").strip()
+        options = item.get("options") or item.get("choices") or []
+        if isinstance(options, dict):
+            options = [options.get(k, "") for k in ("A", "B", "C", "D", "a", "b", "c", "d") if options.get(k)]
+        if not isinstance(options, list):
+            continue
+        options = [str(o).strip() for o in options if str(o).strip()]
+        if not question or len(options) < 3:
+            continue
+        answer = item.get("answer_index", item.get("correct_index", item.get("answer")))
+        if isinstance(answer, str):
+            a = answer.strip().upper()
+            if a in ("A", "B", "C", "D"):
+                answer = ord(a) - ord("A")
+            elif a.isdigit():
+                answer = int(a)
+        try:
+            answer = int(answer)
+        except:
+            continue
+        if answer < 0 or answer >= len(options):
+            continue
+        explanation = str(item.get("explanation") or item.get("why") or "").strip()
+        cleaned.append({
+            "question": question,
+            "options": options[:4],
+            "answer_index": answer,
+            "explanation": explanation or "Review this concept in the linked notes/PYQs.",
+        })
+        if len(cleaned) == 4:
+            break
+    return cleaned
+
+
+def _verify_diagnostic(questions, subject, topic):
+    if not questions:
+        return []
+    prompt = (
+        f"You are a strict GATE CSE answer verifier for subject '{subject}', topic '{topic}'.\n"
+        f"For each question below, independently solve it and determine the single correct option.\n"
+        f"Do NOT trust the provided answer. Keep the same questions and options; only correct the answer/explanation.\n"
+        f"For code/recurrence/numeric questions, compute step by step before deciding.\n"
+        f"Return answer_index as a zero-based integer for the given options array.\n"
+        f"Also return answer_text containing the exact option text you selected.\n"
+        f"The answer_index MUST point to answer_text. If ambiguous or no option is correct, set answer_index to -1.\n"
+        f"Respond ONLY with valid JSON, no markdown, no backticks:\n"
+        f"{{\"verified\":[{{\"answer_index\":0,\"answer_text\":\"...\",\"explanation\":\"brief reason\"}}]}}\n\n"
+        f"Questions:\n{json.dumps(questions, ensure_ascii=False)}"
+    )
+    raw = gemini_chat(prompt)
+    parsed = _extract_json(raw)
+    if not isinstance(parsed, dict):
+        return questions
+    verified = parsed.get("verified") or parsed.get("questions") or parsed.get("answers") or []
+    if not isinstance(verified, list):
+        return questions
+    out = []
+    for i, q in enumerate(questions):
+        v = verified[i] if i < len(verified) and isinstance(verified[i], dict) else {}
+        answer = v.get("answer_index", v.get("correct_index", v.get("answer")))
+        answer_text = str(v.get("answer_text") or v.get("correct_option") or "").strip()
+        if isinstance(answer, str):
+            a = answer.strip().upper()
+            if a in ("A", "B", "C", "D"):
+                answer = ord(a) - ord("A")
+            elif a.lstrip("-").isdigit():
+                answer = int(a)
+        try:
+            answer = int(answer)
+        except:
+            answer = -1
+        options = q.get("options", [])
+        if answer_text:
+            norm = answer_text.strip().lower()
+            matches = [idx for idx, opt in enumerate(options) if str(opt).strip().lower() == norm]
+            if len(matches) == 1:
+                answer = matches[0]
+        explanation = str(v.get("explanation") or v.get("why") or q.get("explanation") or "").strip()
+        if answer < 0 or answer >= len(options):
+            continue
+        fixed = dict(q)
+        fixed["answer_index"] = answer
+        fixed["explanation"] = explanation or q.get("explanation", "")
+        out.append(fixed)
+    return out if len(out) == len(questions) else (out or questions)
+
+
+def _level_and_plan(score, total):
+    level, _ = _level_from_score(score, total)
+    return level, DIAGNOSTIC_PLANS[level]
+
+
+def _apply_diagnostic(subject, topic, score, total, level, source, notes=""):
+    wb = get_workbook()
+    roadmap = wb.worksheet("Roadmap")
+    plan_ws = wb.worksheet("PrepPlan")
+    plan = DIAGNOSTIC_PLANS[level]
+    score_text = f"{score}/{total}"
+    tag = f"[Level:{level} score:{score_text}]"
+
+    records = _get_cached_records(roadmap)
+    for idx, r in enumerate(records):
+        if r.get("Subject", "").strip() == subject and r.get("Topic", "").strip() == topic:
+            note_val = re.sub(r"\[Level:[^\]]*\]", "", str(r.get("Notes", "") or "")).strip()
+            note_val = f"{note_val} {tag} {plan['summary']}".strip()[:500]
+            roadmap.update_acell(f"D{idx + 2}", "In Progress")
+            roadmap.update_acell(f"F{idx + 2}", note_val)
+            break
+
+    plan_records = _get_cached_records(plan_ws)
+    for idx, p in enumerate(plan_records):
+        if p.get("Subject", "").strip() == subject and p.get("Topic", "").strip() == topic:
+            plan_ws.update_acell(f"E{idx + 2}", plan["kind"])
+            plan_ws.update_acell(f"F{idx + 2}", str(plan["minutes"]))
+            plan_ws.update_acell(f"H{idx + 2}", level)
+            plan_ws.update_acell(f"I{idx + 2}", score_text)
+            plan_ws.update_acell(f"J{idx + 2}", plan["summary"][:500])
+
+    try:
+        prac = wb.worksheet("PracticeLog")
+        prac.append_row([
+            datetime.now().strftime("%Y-%m-%d"),
+            subject,
+            0,
+            0,
+            "",
+            "",
+            f"{source} diagnostic: {topic} {score_text} ({level}). {notes}".strip()[:500],
+        ])
+        _clear_cache("PracticeLog")
+    except:
+        pass
+
+    _ping(wb)
+    _clear_cache("Roadmap")
+    _clear_cache("PrepPlan")
+
 
 # ---------- Dashboard ----------
 @app.route("/")
@@ -1098,6 +1692,7 @@ def exams_delete(row):
 def prep():
     wb = get_workbook()
     _maybe_daily_reset(wb)
+    _ensure_prep_tabs(wb)
     roadmap = wb.worksheet("Roadmap")
     practice = wb.worksheet("PracticeLog")
     if request.method == "POST":
@@ -1105,7 +1700,7 @@ def prep():
         if action == "add_topic":
             subject = request.form.get("subject", "").strip()
             topic = request.form.get("topic", "").strip()
-            phase = request.form.get("phase", "").strip() or "Phase 1 · Foundations"
+            phase = request.form.get("phase", "").strip() or "Phase 1 A� Foundations"
             due = request.form.get("due_date", "").strip()
             notes = request.form.get("notes", "").strip()
             if subject and topic:
@@ -1126,6 +1721,34 @@ def prep():
             flash("Practice logged!", "success")
         return redirect(url_for("prep"))
     summary = _prep_summary()
+    focus_subject = request.args.get("subject", "").strip()
+    focus_topic = request.args.get("topic", "").strip()
+    focus_level = request.args.get("level", "").strip()
+    focus_minutes = request.args.get("minutes", "").strip()
+    quiz_token = request.args.get("quiz", "").strip()
+    diagnostic = _get_diagnostic(quiz_token)
+    summary["quiz"] = None
+    summary["diagnostic_result"] = None
+    if diagnostic:
+        if not focus_subject or not focus_topic:
+            focus_subject = diagnostic.get("subject", "")
+            focus_topic = diagnostic.get("topic", "")
+        if diagnostic.get("subject") == focus_subject and diagnostic.get("topic") == focus_topic:
+            summary["quiz"] = diagnostic
+            summary["diagnostic_result"] = diagnostic.get("result")
+            if diagnostic.get("result"):
+                focus_level = diagnostic["result"].get("level", "")
+                focus_minutes = str(diagnostic["result"].get("minutes", ""))
+    if focus_subject and focus_topic:
+        summary["current"] = {"subject": focus_subject, "topic": focus_topic, "row": None, "from_plan": False, "plan_row": None}
+        for idx, rr in enumerate(summary["rows"]):
+            if rr.get("Subject", "").strip() == focus_subject and rr.get("Topic", "").strip() == focus_topic:
+                summary["current"]["row"] = idx
+                break
+        summary["current_resources"] = _topic_resources(focus_subject, focus_topic, summary.get("user_resources"))
+        summary["current_questions"] = _diagnostic_questions_for(focus_subject, focus_topic)
+    summary["focus_level"] = focus_level
+    summary["focus_minutes"] = focus_minutes
     return render_template("prep.html", prep=summary)
 
 @app.route("/prep/topic/<int:row>/advance")
@@ -1194,5 +1817,364 @@ def prep_practice_delete(row):
         flash("Practice entry removed.", "info")
     return redirect(url_for("prep"))
 
+
+def _level_from_score(score, total):
+    try:
+        pct = (float(score) / float(total)) * 100 if float(total) > 0 else 0
+    except:
+        pct = 0
+    if pct < 40:
+        return "beginner", 45
+    if pct < 75:
+        return "intermediate", 35
+    return "strong", 25
+
+
+@app.route("/prep/diagnose", methods=["POST"])
+def prep_diagnose():
+    wb = get_workbook()
+    roadmap = wb.worksheet("Roadmap")
+    subject = request.form.get("subject", "").strip()
+    topic = request.form.get("topic", "").strip()
+    score = request.form.get("score", "0").strip() or "0"
+    total = request.form.get("total", "3").strip() or "3"
+    confidence = request.form.get("confidence", "low").strip()
+    notes = request.form.get("notes", "").strip()
+    minutes_pref = request.form.get("minutes", "30").strip() or "30"
+    level, suggested = _level_from_score(score, total)
+    if confidence == "high" and level == "beginner":
+        level = "intermediate"
+    if confidence == "low" and level == "strong":
+        level = "intermediate"
+    minutes = suggested
+    try:
+        minutes_pref_int = max(20, min(90, int(minutes_pref)))
+        if minutes_pref_int >= minutes:
+            minutes = minutes_pref_int
+    except:
+        pass
+    _apply_diagnostic(subject, topic, score, total, level, "Self-check", notes)
+    minutes = DIAGNOSTIC_PLANS[level]["minutes"]
+    flash(f"Level set to {level} for {topic}. Topic plan adjusted to {minutes} min/day.", "success")
+    return redirect(url_for("prep", subject=subject, topic=topic, level=level, minutes=minutes))
+
+
+@app.route("/prep/diagnostic/start", methods=["POST"])
+def prep_diagnostic_start():
+    subject = request.form.get("subject", "").strip()
+    topic = request.form.get("topic", "").strip()
+    if not subject or not topic:
+        flash("Choose a topic first.", "danger")
+        return redirect(url_for("prep"))
+    raw = gemini_chat(_diagnostic_prompt(subject, topic))
+    questions = _sanitize_diagnostic(raw, subject, topic)
+    questions = _verify_diagnostic(questions, subject, topic)
+    if len(questions) < 3:
+        flash("Could not generate enough verified GATE questions. Try again.", "danger")
+        return redirect(url_for("prep", subject=subject, topic=topic))
+    token = uuid.uuid4().hex
+    _DIAGNOSTICS[token] = {
+        "token": token,
+        "subject": subject,
+        "topic": topic,
+        "questions": questions,
+        "expires": time.time() + _DIAGNOSTIC_TTL,
+        "result": None,
+    }
+    return redirect(url_for("prep", quiz=token, subject=subject, topic=topic))
+
+
+@app.route("/prep/diagnostic/submit", methods=["POST"])
+def prep_diagnostic_submit():
+    token = request.form.get("token", "").strip()
+    diagnostic = _get_diagnostic(token)
+    if not diagnostic or diagnostic.get("result"):
+        flash("Diagnostic expired or already submitted. Start a new one.", "warning")
+        return redirect(url_for("prep", subject=diagnostic.get("subject", ""), topic=diagnostic.get("topic", "")) if diagnostic else url_for("prep"))
+    questions = diagnostic["questions"]
+    results = []
+    score = 0
+    for i, q in enumerate(questions):
+        raw_answer = request.form.get(f"q_{i}", "").strip()
+        selected = None
+        if raw_answer.isdigit():
+            selected = int(raw_answer)
+        correct = int(q["answer_index"])
+        is_correct = selected == correct
+        if is_correct:
+            score += 1
+        results.append({
+            "question": q["question"],
+            "options": q["options"],
+            "selected": selected,
+            "correct": correct,
+            "correct_option": q["options"][correct] if 0 <= correct < len(q["options"]) else "",
+            "is_correct": is_correct,
+            "explanation": q.get("explanation", ""),
+        })
+    total = len(questions)
+    level, plan = _level_and_plan(score, total)
+    _apply_diagnostic(diagnostic["subject"], diagnostic["topic"], score, total, level, "AI diagnostic", "")
+    diagnostic["result"] = {
+        "score": score,
+        "total": total,
+        "level": level,
+        "minutes": plan["minutes"],
+        "label": plan["label"],
+        "summary": plan["summary"],
+        "steps": plan["steps"],
+        "retest": plan["retest"],
+        "results": results,
+    }
+    diagnostic["expires"] = time.time() + _DIAGNOSTIC_TTL
+    flash(f"Scored {score}/{total}. Level: {level}. Topic plan updated.", "success")
+    return redirect(url_for("prep", quiz=token, subject=diagnostic["subject"], topic=diagnostic["topic"], level=level, minutes=plan["minutes"]))
+
+
+@app.route("/prep/diagnostic/cancel/<token>")
+def prep_diagnostic_cancel(token):
+    diagnostic = _get_diagnostic(token)
+    _DIAGNOSTICS.pop(token, None)
+    if diagnostic:
+        return redirect(url_for("prep", subject=diagnostic.get("subject", ""), topic=diagnostic.get("topic", "")))
+    return redirect(url_for("prep"))
+
+
+@app.route("/prep/diagnostic/ask", methods=["POST"])
+def prep_diagnostic_ask():
+    token = request.form.get("token", "").strip()
+    q_index = request.form.get("q_index", "").strip()
+    doubt = request.form.get("doubt", "").strip()
+    diagnostic = _get_diagnostic(token)
+    if not diagnostic or not diagnostic.get("result"):
+        flash("Diagnostic expired. Start a new one.", "warning")
+        return redirect(url_for("prep"))
+    try:
+        q_index = int(q_index)
+    except:
+        return redirect(url_for("prep", quiz=token, subject=diagnostic.get("subject"), topic=diagnostic.get("topic")))
+    results = diagnostic["result"].get("results", [])
+    if q_index < 0 or q_index >= len(results) or not doubt:
+        return redirect(url_for("prep", quiz=token, subject=diagnostic.get("subject"), topic=diagnostic.get("topic")))
+    item = results[q_index]
+    prompt = (
+        f"You are a strict GATE CSE tutor. Verify the answer carefully.\n"
+        f"Subject: {diagnostic.get('subject')}\nTopic: {diagnostic.get('topic')}\n\n"
+        f"Question: {item.get('question')}\n"
+        f"Options: {json.dumps(item.get('options', []), ensure_ascii=False)}\n"
+        f"Student selected: {item.get('options', [])[item['selected']] if isinstance(item.get('selected'), int) and 0 <= item.get('selected') < len(item.get('options', [])) else 'No answer'}\n"
+        f"Marked correct answer: {item.get('correct_option')}\n"
+        f"Explanation given: {item.get('explanation')}\n"
+        f"Student's doubt: {doubt}\n\n"
+        f"Solve/verify step by step. If the marked answer is wrong, clearly state the correct option and why. "
+        f"If it is correct, explain clearly why the student's doubt/confusion happens.\n"
+        f"Respond ONLY with valid JSON: {{\"reply\": \"...\"}}"
+    )
+    raw = gemini_chat(prompt)
+    parsed = _extract_json(raw)
+    reply = ""
+    if isinstance(parsed, dict):
+        reply = str(parsed.get("reply") or parsed.get("answer") or parsed.get("response") or "").strip()
+    if not reply:
+        reply = (raw or "").strip()
+        if reply.startswith("{") or reply.startswith("Error:"):
+            if reply.startswith("Error:"):
+                pass
+            else:
+                reply = "Could not verify right now. Please try again."
+    item["doubt"] = doubt
+    item["doubt_answer"] = reply[:2500]
+    diagnostic["expires"] = time.time() + _DIAGNOSTIC_TTL
+    return redirect(url_for("prep", quiz=token, subject=diagnostic.get("subject"), topic=diagnostic.get("topic")))
+
+
+@app.route("/prep/generate-plan", methods=["POST"])
+def prep_generate_plan():
+    wb = get_workbook()
+    _ensure_prep_tabs(wb)
+    plan_ws = wb.worksheet("PrepPlan")
+    roadmap = wb.worksheet("Roadmap")
+    records = _get_cached_records(roadmap)
+    user_resources = _get_cached_records(wb.worksheet("PrepResources"))
+
+    start_minutes = request.form.get("start_minutes", "30").strip() or "30"
+    try:
+        start_minutes = max(20, min(90, int(start_minutes)))
+    except:
+        start_minutes = 30
+    days = 45
+    ordered = []
+    for idx, r in enumerate(records):
+        st = r.get("Status", "").strip()
+        if st == "Done":
+            continue
+        subj = r.get("Subject", "").strip()
+        topic = r.get("Topic", "").strip()
+        if not subj or not topic:
+            continue
+        weight = GATE_WEIGHTS.get(subj, 0)
+        if subj not in MAX_ROI_SUBJECTS:
+            continue
+        ordered.append({"row": idx, "subject": subj, "topic": topic, "status": st, "weight": weight})
+    def _key(x):
+        st = x["status"]
+        pri = 0 if st in ("In Progress", "Revision") else 1
+        roi = 0 if x["subject"] in MAX_ROI_SUBJECTS else 1
+        fnd = FOUNDATION_FIRST.index(x["subject"]) if x["subject"] in FOUNDATION_FIRST else 99
+        return (pri, roi, fnd, -x["weight"], x["topic"])
+    ordered.sort(key=_key)
+
+    # clear existing plan (keep header)
+    try:
+        plan_ws.clear()
+        plan_ws.append_row(["Day", "Date", "Subject", "Topic", "Kind", "Minutes", "Status", "Level", "Score", "Notes"])
+    except:
+        pass
+
+    # generate 45-day plan, 1 main topic per day, starting at start_minutes
+    plan_rows = []
+    today = datetime.now().date()
+    minutes = start_minutes
+    topic_idx = 0
+    for day in range(1, days + 1):
+        date_str = (today + timedelta(days=day - 1)).strftime("%Y-%m-%d")
+        if not ordered:
+            break
+        item = ordered[topic_idx % len(ordered)]
+        level = "beginner"
+        note = ""
+        for r in records:
+            if r.get("Subject", "").strip() == item["subject"] and r.get("Topic", "").strip() == item["topic"]:
+                note = r.get("Notes", "")
+                break
+        m = None
+        try:
+            import re as _re
+            m = _re.search(r"\[Level:(beginner|intermediate|strong)", note or "")
+        except:
+            m = None
+        if m:
+            level = m.group(1)
+        day_minutes = minutes
+        if level == "beginner":
+            day_minutes = min(minutes, 35)
+        elif level == "intermediate":
+            day_minutes = min(max(minutes, 30), 45)
+        else:
+            day_minutes = min(max(minutes, 25), 35)
+
+        if day % 7 == 0 and minutes < 60:
+            minutes = min(60, minutes + 5)
+
+        foundation_topics = {
+            ("Programming & DSA", "C basics: variables, control flow, functions"),
+            ("Programming & DSA", "Arrays and strings"),
+            ("Programming & DSA", "Recursion"),
+            ("Programming & DSA", "Linked lists"),
+            ("Programming & DSA", "Stacks and queues"),
+            ("Engineering Math", "Propositional and first-order logic"),
+            ("Engineering Math", "Sets, relations, functions"),
+            ("Engineering Math", "Combinatorics and counting"),
+            ("Engineering Math", "Matrices and determinants"),
+            ("Engineering Math", "Probability"),
+            ("Aptitude", "Quantitative: numbers, percentages, ratios"),
+            ("Aptitude", "Time-work and speed-distance"),
+            ("Aptitude", "Permutations, combinations, probability"),
+            ("Aptitude", "Logical reasoning: series, syllogisms, puzzles"),
+        }
+        key = (item["subject"], item["topic"])
+        phase = "Foundation" if key in foundation_topics else "Core / PYQ"
+        if day % 7 == 1:
+            kind = "Diagnostic + Foundation" if phase == "Foundation" else "Diagnostic + PYQ"
+        elif day % 7 == 0:
+            kind = "Revision + Quiz"
+        else:
+            kind = "Learn + PYQs"
+        notes = f"{phase} · 60-70% PYQs/problems"
+        plan_rows.append([day, date_str, item["subject"], item["topic"], kind, day_minutes, "Pending", level, "", notes])
+
+        advance = 1
+        if level == "beginner" and (day % 2 == 1) and phase == "Foundation":
+            advance = 0
+        if kind == "Revision + Quiz":
+            advance = 1
+        topic_idx += advance
+        if topic_idx >= len(ordered):
+            weak = [i for i, x in enumerate(ordered) if x["status"] in ("In Progress", "Revision") or x["weight"] >= 8]
+            topic_idx = weak[0] if weak else 0
+
+    if plan_rows:
+        plan_ws.append_rows(plan_rows, value_input_option="USER_ENTERED")
+    _clear_cache("PrepPlan")
+    flash(f"45-day plan generated ({len(plan_rows)} days). Starts at {start_minutes} min/day.", "success")
+    return redirect(url_for("prep"))
+
+
+@app.route("/prep/plan/<int:row>/done")
+def prep_plan_done(row):
+    wb = get_workbook()
+    plan_ws = wb.worksheet("PrepPlan")
+    records = _get_cached_records(plan_ws)
+    if 0 <= row < len(records):
+        plan_ws.update_acell(f"G{row + 2}", "Done")
+        _clear_cache("PrepPlan")
+        # also nudge roadmap status
+        subject = records[row].get("Subject", "").strip()
+        topic = records[row].get("Topic", "").strip()
+        roadmap = wb.worksheet("Roadmap")
+        rrecs = _get_cached_records(roadmap)
+        for idx, r in enumerate(rrecs):
+            if r.get("Subject", "").strip() == subject and r.get("Topic", "").strip() == topic:
+                cur = r.get("Status", "").strip()
+                if cur in ("Not Started", ""):
+                    roadmap.update_acell(f"D{idx + 2}", "In Progress")
+                    _clear_cache("Roadmap")
+                break
+        flash("Plan day marked done.", "success")
+    return redirect(url_for("prep"))
+
+
+@app.route("/prep/plan/<int:row>/skip")
+def prep_plan_skip(row):
+    wb = get_workbook()
+    plan_ws = wb.worksheet("PrepPlan")
+    records = _get_cached_records(plan_ws)
+    if 0 <= row < len(records):
+        plan_ws.update_acell(f"G{row + 2}", "Skipped")
+        _clear_cache("PrepPlan")
+        flash("Plan day skipped (you can regenerate later).", "info")
+    return redirect(url_for("prep"))
+
+
+@app.route("/prep/resource/add", methods=["POST"])
+def prep_resource_add():
+    wb = get_workbook()
+    _ensure_prep_tabs(wb)
+    res = wb.worksheet("PrepResources")
+    subject = request.form.get("subject", "").strip()
+    topic = request.form.get("topic", "").strip()
+    rtype = request.form.get("type", "note").strip() or "note"
+    title = request.form.get("title", "").strip()
+    url = request.form.get("url", "").strip()
+    if subject and title and url:
+        res.append_row([subject, topic, rtype, title, url])
+        _clear_cache("PrepResources")
+        flash("Resource added.", "success")
+    else:
+        flash("Subject, title and URL are required.", "danger")
+    return redirect(url_for("prep"))
+
+
+@app.route("/prep/resource/<int:row>/delete")
+def prep_resource_delete(row):
+    wb = get_workbook()
+    res = wb.worksheet("PrepResources")
+    records = _get_cached_records(res)
+    if 0 <= row < len(records):
+        res.delete_rows(row + 2)
+        _clear_cache("PrepResources")
+        flash("Resource removed.", "info")
+    return redirect(url_for("prep"))
+
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(host="0.0.0.0", debug=True, use_reloader=False, port=5000)

@@ -1,75 +1,330 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}Prep Roadmap{% endblock %}
 {% block content %}
 
-<!-- Stat Cards -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-4 col-xl-2">
-    <div class="card-modern h-100">
-      <div class="card-body-modern p-3 text-center">
-        <div class="fs-3 fw-bold text-primary" style="line-height: 1;">{{ prep.overall }}%</div>
-        <div class="text-muted-dim small fw-semibold mt-1">Syllabus Done</div>
-        <div class="progress mt-2" style="height: 6px; background-color: var(--border-color);">
-          <div class="progress-bar" role="progressbar" style="width: {{ prep.overall }}%; background-color: var(--primary);"></div>
-        </div>
-      </div>
-    </div>
+    <div class="card-modern h-100"><div class="card-body-modern p-3 text-center">
+      <div class="fs-3 fw-bold text-primary" style="line-height:1;">{{ prep.overall }}%</div>
+      <div class="text-muted-dim small fw-semibold mt-1">Syllabus Done</div>
+      <div class="progress mt-2" style="height:6px;background-color:var(--border-color);"><div class="progress-bar" style="width: {{ prep.overall }}%; background-color: var(--primary);"></div></div>
+    </div></div>
   </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="card-modern h-100">
-      <div class="card-body-modern p-3 text-center">
-        <div class="fs-3 fw-bold text-warning" style="line-height: 1;">{{ prep.streak }}</div>
-        <div class="text-muted-dim small fw-semibold mt-1">Day Streak 🔥</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="card-modern h-100">
-      <div class="card-body-modern p-3 text-center">
-        <div class="fs-3 fw-bold text-info" style="line-height: 1;">{{ prep.done }}/{{ prep.total }}</div>
-        <div class="text-muted-dim small fw-semibold mt-1">Topics Done</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="card-modern h-100">
-      <div class="card-body-modern p-3 text-center">
-        <div class="fs-3 fw-bold text-success" style="line-height: 1;">{{ prep.total_problems }}</div>
-        <div class="text-muted-dim small fw-semibold mt-1">Problems Solved</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="card-modern h-100">
-      <div class="card-body-modern p-3 text-center">
-        <div class="fs-3 fw-bold text-primary" style="line-height: 1;">{{ prep.total_hours }}h</div>
-        <div class="text-muted-dim small fw-semibold mt-1">Study Time</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="card-modern h-100">
-      <div class="card-body-modern p-3 text-center">
-        {% if prep.latest_mock %}
-          <div class="fs-3 fw-bold text-danger" style="line-height: 1;">{{ prep.latest_mock.get('Mock Score','') }}{% if prep.latest_mock.get('Mock Total','') %}/{{ prep.latest_mock.get('Mock Total','') }}{% endif %}</div>
-        {% else %}
-          <div class="fs-3 fw-bold text-muted-dim" style="line-height: 1;">—</div>
-        {% endif %}
-        <div class="text-muted-dim small fw-semibold mt-1">Latest Mock</div>
-      </div>
-    </div>
-  </div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card-modern h-100"><div class="card-body-modern p-3 text-center">
+    <div class="fs-3 fw-bold text-warning" style="line-height:1;">{{ prep.streak }}</div><div class="text-muted-dim small fw-semibold mt-1">Day Streak</div>
+  </div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card-modern h-100"><div class="card-body-modern p-3 text-center">
+    <div class="fs-3 fw-bold text-info" style="line-height:1;">{{ prep.done }}/{{ prep.total }}</div><div class="text-muted-dim small fw-semibold mt-1">Topics Done</div>
+  </div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card-modern h-100"><div class="card-body-modern p-3 text-center">
+    <div class="fs-3 fw-bold text-success" style="line-height:1;">{{ prep.total_problems }}</div><div class="text-muted-dim small fw-semibold mt-1">Problems Solved</div>
+  </div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card-modern h-100"><div class="card-body-modern p-3 text-center">
+    <div class="fs-3 fw-bold text-primary" style="line-height:1;">{{ prep.total_hours }}h</div><div class="text-muted-dim small fw-semibold mt-1">Study Time</div>
+  </div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card-modern h-100"><div class="card-body-modern p-3 text-center">
+    {% if prep.latest_mock %}<div class="fs-3 fw-bold text-danger" style="line-height:1;">{{ prep.latest_mock.get('Mock Score','') }}{% if prep.latest_mock.get('Mock Total','') %}/{{ prep.latest_mock.get('Mock Total','') }}{% endif %}</div>{% else %}<div class="fs-3 fw-bold text-muted-dim" style="line-height:1;">-</div>{% endif %}
+    <div class="text-muted-dim small fw-semibold mt-1">Latest Mock</div>
+  </div></div></div>
 </div>
 
 <div class="row">
   <div class="col-12 col-xl-8">
-    <!-- Roadmap by Subject -->
+
+    <div class="card-modern mb-4">
+      <div class="card-header-modern">
+        <span><i class="bi bi-compass text-primary me-2"></i> 45-Day GATE Prep Guide</span>
+        <span class="badge bg-primary-light text-primary rounded-pill px-2.5 py-1 fw-bold" style="font-size:0.72rem;">personalized · topic-wise</span>
+      </div>
+      <div class="card-body-modern p-3">
+        <p class="text-muted-dim small mb-3"><span class="text-white fw-semibold">Max-ROI / strong-foundations mode.</span> Starts at 30 min/day, ramps slowly (max 60), focuses on high-return GATE subjects/topics, checks your level per topic, and adapts pacing. No long upfront test. Skip low-ROI/long-tail topics for now.</p>
+        <form method="POST" action="/prep/generate-plan" class="d-flex flex-wrap gap-2 align-items-end">
+          <div>
+            <label class="form-label mb-1">Start minutes/day</label>
+            <select name="start_minutes" class="form-select" style="max-width:160px;">
+              <option value="20">20 min</option>
+              <option value="30" selected>30 min (recommended)</option>
+              <option value="45">45 min</option>
+              <option value="60">60 min</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-warm fw-bold"><i class="bi bi-magic me-1"></i>Generate / Refresh 45-Day Plan</button>
+        </form>
+        {% if prep.focus_level %}
+        <div class="mt-3 p-2 rounded-3" style="background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.25);">
+          <span class="text-success small fw-semibold"><i class="bi bi-check2-circle me-1"></i>Diagnostic saved. Level: {{ prep.focus_level }}{% if prep.focus_minutes %} · suggested {{ prep.focus_minutes }} min/day{% endif %}. Regenerate the plan to apply pacing.</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card-modern mb-4">
+      <div class="card-header-modern">
+        <span><i class="bi bi-bullseye text-primary me-2"></i> Current Topic (diagnose first, then study)</span>
+        {% if prep.current %}<span class="badge bg-accent-light text-white border fw-semibold" style="border-color:var(--border-color)!important;">{{ prep.current.subject }}</span>{% endif %}
+      </div>
+      <div class="card-body-modern p-3">
+        {% if prep.current %}
+          <div class="mb-3">
+            <div class="text-white fw-bold fs-5">{{ prep.current.topic }}</div>
+            <div class="text-muted-dim small">Subject: {{ prep.current.subject }}{% if prep.gate_weights.get(prep.current.subject) %} · GATE weight ~{{ prep.gate_weights.get(prep.current.subject) }} marks{% endif %}</div>
+          </div>
+
+          {% if prep.revision_cues %}
+          <div class="p-3 rounded-3 mb-3" style="background:rgba(59,130,246,0.10); border:1px solid rgba(59,130,246,0.25);">
+            <div class="fw-bold text-white mb-2"><i class="bi bi-arrow-repeat text-primary me-2"></i> Spaced revision due today</div>
+            {% for cue in prep.revision_cues[:8] %}
+              <div class="text-muted small mb-1"><i class="bi bi-clock-history me-1"></i>D+{{ cue.lag }} · Day {{ cue.day }} · <span class="text-white">{{ cue.topic }}</span> <span class="text-muted-dim">({{ cue.subject }})</span></div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if prep.quiz and prep.diagnostic_result %}
+          <div class="p-3 rounded-3 mb-3" style="background:rgba(16,185,129,0.10); border:1px solid rgba(16,185,129,0.30);">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <span class="fw-bold text-white"><i class="bi bi-check2-circle text-success me-2"></i>Diagnostic graded</span>
+              <span class="badge bg-success-light text-success fw-bold" style="font-size:0.78rem;">{{ prep.diagnostic_result.score }}/{{ prep.diagnostic_result.total }}</span>
+              <span class="badge bg-primary-light text-primary fw-bold" style="font-size:0.78rem;">{{ prep.diagnostic_result.level|capitalize }}</span>
+              <span class="badge bg-warning-light text-warning fw-bold" style="font-size:0.78rem;">{{ prep.diagnostic_result.minutes }} min/day</span>
+            </div>
+            <p class="small mb-2" style="color:#d1fae5;">{{ prep.diagnostic_result.summary }}</p>
+            <div class="mb-3 p-2 rounded-3" style="background:rgba(255,255,255,0.03); border:1px solid var(--border-color);">
+              <div class="fw-bold text-white mb-2" style="font-size:0.84rem;"><i class="bi bi-list-check text-primary me-2"></i>Your plan for this topic</div>
+              {% for step in prep.diagnostic_result.steps %}
+              <div class="mb-1" style="color:#ffffff; font-size:0.82rem;"><i class="bi bi-chevron-right text-info me-1"></i>{{ step }}</div>
+              {% endfor %}
+              <div class="mt-2" style="color:#cbd5e1; font-size:0.74rem;">Retest: {{ prep.diagnostic_result.retest }} · The 45-day plan row(s) for this topic were updated automatically.</div>
+            </div>
+            <div class="mb-2 fw-bold text-white" style="font-size:0.84rem;">Question review</div>
+            {% for item in prep.diagnostic_result.results %}
+            <div class="mb-2 p-2 rounded-3" style="background:rgba(255,255,255,0.02); border:1px solid var(--border-color);">
+              <div class="mb-1" style="color:#ffffff; font-size:0.84rem;">
+                <i class="bi {% if item.is_correct %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-danger{% endif %} me-2"></i>{{ item.question }}
+              </div>
+              <div style="color:#cbd5e1; font-size:0.76rem;">Correct: <span class="text-white">{{ item.correct_option }}</span></div>
+              {% if not item.is_correct and item.selected is not none and item.selected < item.options|length %}
+              <div style="color:#fca5a5; font-size:0.76rem;">You chose: {{ item.options[item.selected] }}</div>
+              {% elif not item.is_correct %}
+              <div style="color:#fca5a5; font-size:0.76rem;">You left this unanswered.</div>
+              {% endif %}
+              <div style="color:#cbd5e1; font-size:0.74rem;"><i class="bi bi-lightbulb me-1 text-warning"></i>{{ item.explanation }}</div>
+              {% if item.get('doubt_answer') %}
+              <div class="mt-2 p-2 rounded-3" style="background:rgba(59,130,246,0.10); border:1px solid rgba(59,130,246,0.25);">
+                <div style="color:#93c5fd; font-size:0.72rem; font-weight:700;">Your doubt</div>
+                <div style="color:#e5e7eb; font-size:0.76rem;">{{ item.get('doubt') }}</div>
+                <div style="color:#93c5fd; font-size:0.72rem; font-weight:700;" class="mt-2">Verification</div>
+                <div style="color:#ffffff; font-size:0.78rem; white-space:pre-wrap;">{{ item.get('doubt_answer') }}</div>
+              </div>
+              {% endif %}
+              <form method="POST" action="/prep/diagnostic/ask" class="mt-2">
+                <input type="hidden" name="token" value="{{ prep.quiz.token }}">
+                <input type="hidden" name="q_index" value="{{ loop.index0 }}">
+                <label class="form-label mb-1" style="color:#cbd5e1; font-size:0.72rem;">Think the answer is wrong? Ask to verify</label>
+                <div class="d-flex gap-2">
+                  <input type="text" name="doubt" class="form-control" placeholder="e.g. Why is this 8 not 7? Show step-by-step." value="{{ item.get('doubt','') }}">
+                  <button type="submit" class="btn btn-outline-warm btn-sm fw-bold">Verify</button>
+                </div>
+              </form>
+            </div>
+            {% endfor %}
+            <div class="d-flex gap-2 flex-wrap mt-3">
+              <form method="POST" action="/prep/diagnostic/start">
+                <input type="hidden" name="subject" value="{{ prep.current.subject }}">
+                <input type="hidden" name="topic" value="{{ prep.current.topic }}">
+                <button type="submit" class="btn btn-warm fw-bold"><i class="bi bi-arrow-repeat me-1"></i>Retake diagnostic</button>
+              </form>
+              {% if prep.current.row is not none %}<a href="/prep/topic/{{ prep.current.row }}/today" class="btn btn-outline-warm"><i class="bi bi-plus-circle me-1"></i>Add today's task</a>{% endif %}
+            </div>
+          </div>
+
+          {% elif prep.quiz %}
+          <div class="p-3 rounded-3 mb-3" style="background:rgba(245,158,11,0.10); border:1px solid rgba(245,158,11,0.30);">
+            <div class="fw-bold text-white mb-2"><i class="bi bi-clipboard2-check text-warning me-2"></i>AI GATE diagnostic · {{ prep.quiz.questions|length }} questions</div>
+            <p class="small mb-3" style="color:#fde68a;">Answer all questions. I will grade each one, decide your level, and update this topic’s plan automatically.</p>
+            <form method="POST" action="/prep/diagnostic/submit">
+              <input type="hidden" name="token" value="{{ prep.quiz.token }}">
+              {% for q in prep.quiz.questions %}
+              {% set qidx = loop.index0 %}
+              <div class="mb-3 p-2 rounded-3" style="background:rgba(255,255,255,0.03); border:1px solid var(--border-color);">
+                <div class="fw-semibold mb-2" style="color:#ffffff; font-size:0.9rem;">Q{{ qidx + 1 }}. {{ q.question }}</div>
+                {% for option in q.options %}
+                <label class="d-flex align-items-start gap-2 mb-1" style="color:#e5e7eb; font-size:0.86rem; cursor:pointer;">
+                  <input class="form-check-input mt-1 flex-shrink-0" type="radio" name="q_{{ qidx }}" value="{{ loop.index0 }}">
+                  <span>{{ option }}</span>
+                </label>
+                {% endfor %}
+              </div>
+              {% endfor %}
+              <div class="d-flex gap-2 flex-wrap">
+                <button type="submit" class="btn btn-warm fw-bold"><i class="bi bi-check2-circle me-1"></i>Submit & grade me</button>
+                <a href="/prep/diagnostic/cancel/{{ prep.quiz.token }}" class="btn btn-outline-warm">Cancel</a>
+              </div>
+            </form>
+          </div>
+
+          {% else %}
+          <div class="p-3 rounded-3 mb-3" style="background:var(--accent-light); border:1px solid var(--border-color);">
+            <div class="fw-bold text-white mb-2"><i class="bi bi-clipboard-check text-warning me-2"></i>Quick level check (topic-wise, 2 min)</div>
+            <p class="small mb-2" style="color:#cbd5e1;">Best option: let the assistant ask real GATE-style MCQs and grade them. Use manual self-rating only if generation fails.</p>
+            <div class="d-flex gap-2 flex-wrap mb-3">
+              <form method="POST" action="/prep/diagnostic/start">
+                <input type="hidden" name="subject" value="{{ prep.current.subject }}">
+                <input type="hidden" name="topic" value="{{ prep.current.topic }}">
+                <button type="submit" class="btn btn-warm fw-bold"><i class="bi bi-stars me-1"></i>Ask me 4 GATE questions</button>
+              </form>
+              {% if prep.current.row is not none %}<a href="/prep/topic/{{ prep.current.row }}/today" class="btn btn-outline-warm"><i class="bi bi-plus-circle me-1"></i>Add 30-min task to Today</a>{% endif %}
+            </div>
+            <details>
+              <summary style="color:#cbd5e1; font-size:0.8rem; cursor:pointer;">Manual self-rating (fallback)</summary>
+              <div class="mt-2 ps-3" style="color:#ffffff;">
+                {% for q in prep.current_questions %}
+                <div class="mb-2" style="color:#ffffff; font-size:0.86rem;"><i class="bi bi-dot text-info"></i>{{ q }}</div>
+                {% endfor %}
+              </div>
+              <form method="POST" action="/prep/diagnose" class="row g-2 mt-2">
+                <input type="hidden" name="subject" value="{{ prep.current.subject }}">
+                <input type="hidden" name="topic" value="{{ prep.current.topic }}">
+                <div class="col-6 col-md-3">
+                  <label class="form-label mb-1">I can answer</label>
+                  <select name="score" class="form-select">
+                    <option value="0">0 / 3</option>
+                    <option value="1">1 / 3</option>
+                    <option value="2">2 / 3</option>
+                    <option value="3">3 / 3</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label mb-1">Out of</label>
+                  <input type="number" name="total" class="form-control" value="3" min="1" max="10">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label mb-1">Confidence</label>
+                  <select name="confidence" class="form-select">
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label mb-1">Time today</label>
+                  <select name="minutes" class="form-select">
+                    <option value="20">20 min</option>
+                    <option value="30" selected>30 min</option>
+                    <option value="45">45 min</option>
+                    <option value="60">60 min</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <input type="text" name="notes" class="form-control" placeholder="Optional: what felt hard?">
+                </div>
+                <div class="col-12">
+                  <button type="submit" class="btn btn-outline-warm fw-bold"><i class="bi bi-check2-circle me-1"></i>Save self-rating</button>
+                </div>
+              </form>
+            </details>
+          </div>
+          {% endif %}
+
+          <div class="row g-3">
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 h-100" style="background:rgba(255,255,255,0.02); border:1px solid var(--border-color);">
+                <div class="fw-bold text-white mb-2"><i class="bi bi-play-btn text-danger me-2"></i>Videos</div>
+                {% for r in prep.current_resources.videos %}
+                  <a href="{{ r.url }}" target="_blank" rel="noopener" class="d-block text-decoration-none small mb-2"><i class="bi bi-youtube me-1 text-danger"></i>{{ r.title }}</a>
+                {% else %}<div class="text-muted-dim small">No videos mapped.</div>{% endfor %}
+              </div>
+            </div>
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 h-100" style="background:rgba(255,255,255,0.02); border:1px solid var(--border-color);">
+                <div class="fw-bold text-white mb-2"><i class="bi bi-journal-text text-info me-2"></i>Notes</div>
+                {% for r in prep.current_resources.notes %}
+                  <a href="{{ r.url }}" target="_blank" rel="noopener" class="d-block text-decoration-none small mb-2"><i class="bi bi-link-45deg me-1 text-info"></i>{{ r.title }}</a>
+                {% endfor %}
+                {% for r in prep.current_resources.custom %}
+                  {% if r.get('Type','').lower() in ('note','notes','pdf','github','repo') %}
+                  <a href="{{ r.get('URL','') }}" target="_blank" rel="noopener" class="d-block text-decoration-none small mb-2"><i class="bi bi-bookmark-star me-1 text-warning"></i>{{ r.get('Title','') }} <span class="text-muted-dim">(your)</span></a>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 h-100" style="background:rgba(255,255,255,0.02); border:1px solid var(--border-color);">
+                <div class="fw-bold text-white mb-2"><i class="bi bi-ui-checks-grid text-success me-2"></i>Practice / Tests</div>
+                {% for r in prep.current_resources.tests %}
+                  <a href="{{ r.url }}" target="_blank" rel="noopener" class="d-block text-decoration-none small mb-2"><i class="bi bi-check2-square me-1 text-success"></i>{{ r.title }}</a>
+                {% endfor %}
+                {% for r in prep.current_resources.custom %}
+                  {% if r.get('Type','').lower() in ('test','quiz','practice') %}
+                  <a href="{{ r.get('URL','') }}" target="_blank" rel="noopener" class="d-block text-decoration-none small mb-2"><i class="bi bi-bookmark-star me-1 text-warning"></i>{{ r.get('Title','') }} <span class="text-muted-dim">(your)</span></a>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% else %}
+          <p class="text-muted-dim mb-0">No current topic. Generate a plan or add topics.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card-modern mb-4">
+      <div class="card-header-modern">
+        <span><i class="bi bi-calendar2-week text-primary me-2"></i> Your 45-Day Plan</span>
+        <span class="text-muted-dim small">{{ prep.plan|length }} day(s)</span>
+      </div>
+      <div class="card-body-modern p-0">
+        {% if prep.plan %}
+        <div class="table-responsive" style="max-height: 420px; overflow:auto;">
+          <table class="table table-sm align-middle mb-0">
+            <thead style="position:sticky; top:0; background:var(--bg-card); z-index:1;">
+              <tr class="text-muted-dim small">
+                <th class="ps-3">Day</th><th>Date</th><th>Topic</th><th>Kind</th><th>Min</th><th>Level</th><th>Status</th><th class="pe-3">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in prep.plan %}
+              {% set pstatus = p.get('Status','Pending') %}
+              <tr style="border-color:var(--border-color);">
+                <td class="ps-3 text-muted-dim small">{{ p.get('Day','') }}</td>
+                <td class="text-muted-dim small">{{ p.get('Date','') }}</td>
+                <td>
+                  <div class="text-white small fw-semibold">{{ p.get('Topic','') }}</div>
+                  <div class="text-muted-dim" style="font-size:0.68rem;">{{ p.get('Subject','') }}</div>
+                </td>
+                <td class="text-muted-dim small">{{ p.get('Kind','') }}{% if p.get('Notes') %}<div style="font-size:0.65rem;" class="text-muted-dim">{{ p.get('Notes') }}</div>{% endif %}</td>
+                <td class="text-muted-dim small">{{ p.get('Minutes','') }}</td>
+                <td><span class="badge bg-accent-light text-white border" style="border-color:var(--border-color)!important; font-size:0.62rem;">{{ p.get('Level','') }}</span></td>
+                <td>
+                  {% if pstatus == 'Done' %}<span class="badge bg-success-light text-success" style="font-size:0.62rem;">Done</span>
+                  {% elif pstatus == 'Skipped' %}<span class="badge bg-warning-light text-warning" style="font-size:0.62rem;">Skipped</span>
+                  {% else %}<span class="badge bg-primary-light text-primary" style="font-size:0.62rem;">Pending</span>{% endif %}
+                </td>
+                <td class="pe-3">
+                  {% if pstatus != 'Done' %}
+                  <div class="d-flex gap-1">
+                    <a href="/prep/plan/{{ p['_row'] }}/done" class="btn btn-sm btn-outline-warm border-0" title="Mark done"><i class="bi bi-check2"></i></a>
+                    <a href="/prep/plan/{{ p['_row'] }}/skip" class="btn btn-sm btn-outline-danger border-0" title="Skip"><i class="bi bi-skip-forward"></i></a>
+                  </div>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="p-4 text-center text-muted-dim">No plan yet. Use "Generate / Refresh 45-Day Plan" above.</div>
+        {% endif %}
+      </div>
+    </div>
     {% if prep.subjects %}
       {% for subj in prep.subjects %}
       {% set pct = (subj.done * 100 // subj.total) if subj.total else 0 %}
       <div class="card-modern mb-4">
         <div class="card-header-modern">
-          <span><i class="bi bi-mortarboard text-primary me-2"></i> {{ subj.name }}</span>
+          <span><i class="bi bi-mortarboard text-primary me-2"></i> {{ subj.name }}
+            {% if subj.weight %}<span class="text-muted-dim small fw-normal ms-1">(GATE ~{{ subj.weight }}m)</span>{% endif %}
+          </span>
           <span class="badge bg-primary-light text-primary rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.75rem;">{{ subj.done }}/{{ subj.total }}</span>
         </div>
         <div class="card-body-modern p-3">
@@ -81,28 +336,22 @@
           </div>
           {% for t in subj.topics %}
           {% set st = t.get('Status','Not Started').strip() %}
-          {% if st == 'Done' %}
-            {% set badge_style = "bg-success-light text-success" %}
-          {% elif st == 'Revision' %}
-            {% set badge_style = "bg-warning-light text-warning" %}
-          {% elif st == 'In Progress' %}
-            {% set badge_style = "bg-primary-light text-primary" %}
-          {% else %}
-            {% set badge_style = "bg-accent-light text-muted-dim" %}
-          {% endif %}
+          {% if st == 'Done' %}{% set badge_style = "bg-success-light text-success" %}
+          {% elif st == 'Revision' %}{% set badge_style = "bg-warning-light text-warning" %}
+          {% elif st == 'In Progress' %}{% set badge_style = "bg-primary-light text-primary" %}
+          {% else %}{% set badge_style = "bg-accent-light text-muted-dim" %}{% endif %}
           <div class="d-flex align-items-center gap-2 py-2 border-bottom" style="border-color: var(--border-color) !important;">
             <div class="flex-grow-1" style="min-width: 0;">
               <div class="text-white text-wrap" style="font-size: 0.88rem;">{{ t.get('Topic','') }}</div>
-              {% if t.get('Notes','') %}
-                <small class="text-muted-dim" style="font-size: 0.7rem;"><i class="bi bi-chat-quote me-1 text-primary"></i>{{ t.get('Notes','') }}</small>
-              {% endif %}
+              {% if t.get('Notes','') %}<small class="text-muted-dim" style="font-size: 0.7rem;"><i class="bi bi-chat-quote me-1 text-primary"></i>{{ t.get('Notes','') }}</small>{% endif %}
             </div>
             <span class="badge {{ badge_style }} fw-bold px-2 py-1 rounded-3" style="font-size: 0.62rem; letter-spacing: 0.3px; white-space: nowrap;">{{ st }}</span>
             <div class="d-flex align-items-center gap-1 flex-shrink-0">
-              <a href="#" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Perspective notes" data-notes="{{ t.get('Notes','') }}" onclick="editNotes('{{ t['_row'] }}', this)" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-pencil"></i></a>
-              <a href="/prep/topic/{{ t['_row'] }}/advance" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Advance status" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-arrow-repeat"></i></a>
-              <a href="/prep/topic/{{ t['_row'] }}/today" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Add to today's tasks" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-plus-circle"></i></a>
-              <a href="/prep/topic/{{ t['_row'] }}/delete" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm" data-item="this topic" title="Remove" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-trash"></i></a>
+              <a href="/prep?subject={{ t.get('Subject','')|urlencode }}&topic={{ t.get('Topic','')|urlencode }}" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Focus / diagnose this topic" style="width: 30px; height: 30px; display:inline-flex; align-items:center; justify-content:center;"><i class="bi bi-bullseye"></i></a>
+              <a href="#" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Notes" data-notes="{{ t.get('Notes','') }}" onclick="editNotes('{{ t['_row'] }}', this)" style="width: 30px; height: 30px; display:inline-flex; align-items:center; justify-content:center;"><i class="bi bi-pencil"></i></a>
+              <a href="/prep/topic/{{ t['_row'] }}/advance" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Advance status" style="width: 30px; height: 30px; display:inline-flex; align-items:center; justify-content:center;"><i class="bi bi-arrow-repeat"></i></a>
+              <a href="/prep/topic/{{ t['_row'] }}/today" class="btn btn-sm btn-outline-warm border-0 rounded-circle" title="Add to today's tasks" style="width: 30px; height: 30px; display:inline-flex; align-items:center; justify-content:center;"><i class="bi bi-plus-circle"></i></a>
+              <a href="/prep/topic/{{ t['_row'] }}/delete" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm" data-item="this topic" title="Remove" style="width: 30px; height: 30px; display:inline-flex; align-items:center; justify-content:center;"><i class="bi bi-trash"></i></a>
             </div>
           </div>
           {% endfor %}
@@ -110,21 +359,13 @@
       </div>
       {% endfor %}
     {% else %}
-      <div class="card-modern">
-        <div class="card-body-modern p-5 text-center">
-          <i class="bi bi-mortarboard text-muted" style="font-size: 3rem;"></i>
-          <p class="text-muted mt-3 mb-0 fw-semibold">Roadmap is being seeded... refresh in a moment.</p>
-        </div>
-      </div>
+      <div class="card-modern"><div class="card-body-modern p-5 text-center"><i class="bi bi-mortarboard text-muted" style="font-size: 3rem;"></i><p class="text-muted mt-3 mb-0 fw-semibold">Roadmap is being seeded... refresh in a moment.</p></div></div>
     {% endif %}
   </div>
 
   <div class="col-12 col-xl-4">
-    <!-- Recommended Now -->
     <div class="card-modern mb-4">
-      <div class="card-header-modern">
-        <span><i class="bi bi-stars text-primary me-2"></i> Recommended Now</span>
-      </div>
+      <div class="card-header-modern"><span><i class="bi bi-stars text-primary me-2"></i> Recommended Next (weighted)</span></div>
       <div class="card-body-modern p-3">
         {% if prep.recommended %}
           {% for r in prep.recommended %}
@@ -132,9 +373,9 @@
             <i class="bi bi-lightning-charge-fill text-warning flex-shrink-0"></i>
             <div class="flex-grow-1" style="min-width: 0;">
               <div class="text-white text-wrap fw-semibold" style="font-size: 0.85rem;">{{ r.get('Topic','') }}</div>
-              <small class="text-muted-dim" style="font-size: 0.7rem;">{{ r.get('Subject','') }} · {{ r.get('Status','').strip() }}</small>
+              <small class="text-muted-dim" style="font-size: 0.7rem;">{{ r.get('Subject','') }} · {{ r.get('Status','').strip() }}{% if r.get('_weight') %} · {{ r.get('_weight') }}m{% endif %}</small>
             </div>
-            <a href="/prep/topic/{{ r['_row'] }}/today" class="btn btn-sm btn-warm fw-bold flex-shrink-0" style="font-size: 0.7rem; padding: 4px 10px;"><i class="bi bi-plus-lg me-1"></i>Today</a>
+            <a href="/prep?subject={{ r.get('Subject','')|urlencode }}&topic={{ r.get('Topic','')|urlencode }}" class="btn btn-sm btn-warm fw-bold flex-shrink-0" style="font-size: 0.7rem; padding: 4px 10px;">Focus</a>
           </div>
           {% endfor %}
         {% else %}
@@ -143,105 +384,110 @@
       </div>
     </div>
 
-    <!-- Add Topic -->
     <div class="card-modern mb-4">
-      <div class="card-header-modern">
-        <span><i class="bi bi-plus-circle text-primary me-2"></i> Add Topic</span>
+      <div class="card-header-modern"><span><i class="bi bi-link-45deg text-primary me-2"></i> Your Resources (PDF/GitHub/links)</span></div>
+      <div class="card-body-modern p-3">
+        <form method="POST" action="/prep/resource/add">
+          <div class="mb-2"><label class="form-label">Subject</label><input type="text" name="subject" class="form-control" placeholder="e.g. Operating Systems" required></div>
+          <div class="mb-2"><label class="form-label">Topic (optional)</label><input type="text" name="topic" class="form-control" placeholder="Leave empty for whole subject"></div>
+          <div class="mb-2"><label class="form-label">Type</label>
+            <select name="type" class="form-select"><option value="note">Notes/PDF</option><option value="video">Video</option><option value="test">Test/Quiz</option><option value="github">GitHub/Repo</option><option value="other">Other</option></select>
+          </div>
+          <div class="mb-2"><label class="form-label">Title</label><input type="text" name="title" class="form-control" placeholder="e.g. My OS notes PDF" required></div>
+          <div class="mb-3"><label class="form-label">URL</label><input type="url" name="url" class="form-control" placeholder="https://..." required></div>
+          <button type="submit" class="btn btn-warm w-100 py-2 fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> Add Resource</button>
+        </form>
+        {% if prep.user_resources %}
+        <hr style="border-color:var(--border-color);">
+        <div class="small text-muted-dim fw-semibold mb-2">Saved resources</div>
+        {% for r in prep.user_resources[:10] %}
+          <div class="d-flex align-items-start gap-2 py-1 border-bottom" style="border-color:var(--border-color)!important;">
+            <div class="flex-grow-1" style="min-width:0;">
+              <a href="{{ r.get('URL','') }}" target="_blank" rel="noopener" class="text-decoration-none text-white small fw-semibold text-wrap">{{ r.get('Title','') }}</a>
+              <div class="text-muted-dim" style="font-size:0.68rem;">{{ r.get('Subject','') }}{% if r.get('Topic') %} · {{ r.get('Topic') }}{% endif %} · {{ r.get('Type','') }}</div>
+            </div>
+            <a href="/prep/resource/{{ r['_row'] }}/delete" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm" data-item="this resource" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;"><i class="bi bi-x"></i></a>
+          </div>
+        {% endfor %}
+        {% endif %}
       </div>
+    </div>
+
+    <div class="card-modern mb-4">
+      <div class="card-header-modern"><span><i class="bi bi-collection text-primary me-2"></i> Extra GATE Resources</span></div>
+      <div class="card-body-modern p-3">
+        {% for r in prep.general_resources %}
+          <a href="{{ r.url }}" target="_blank" rel="noopener" class="d-block text-decoration-none mb-2">
+            <div class="text-white small fw-semibold"><i class="bi bi-box-arrow-up-right me-1 text-primary"></i>{{ r.title }}</div>
+            <div class="text-muted-dim" style="font-size:0.68rem;">{{ r.note }}</div>
+          </a>
+        {% endfor %}
+        <hr style="border-color:var(--border-color);">
+        <div class="small text-muted-dim fw-semibold mb-2">Free tests / PYQs</div>
+        {% for t in prep.free_test_papers %}
+          <a href="{{ t.url }}" target="_blank" rel="noopener" class="d-block text-decoration-none mb-2">
+            <div class="text-white small fw-semibold"><i class="bi bi-check2-square me-1 text-success"></i>{{ t.title }}</div>
+            <div class="text-muted-dim" style="font-size:0.68rem;">{{ t.note }}</div>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card-modern mb-4">
+      <div class="card-header-modern"><span><i class="bi bi-plus-circle text-primary me-2"></i> Add Topic</span></div>
       <div class="card-body-modern p-3">
         <form method="POST">
           <input type="hidden" name="action" value="add_topic">
-          <div class="mb-3">
-            <label class="form-label">Subject</label>
-            <input type="text" name="subject" class="form-control" placeholder="e.g. Operating Systems" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Topic</label>
-            <input type="text" name="topic" class="form-control" placeholder="e.g. Deadlocks" required>
-          </div>
+          <div class="mb-3"><label class="form-label">Subject</label><input type="text" name="subject" class="form-control" placeholder="e.g. Operating Systems" required></div>
+          <div class="mb-3"><label class="form-label">Topic</label><input type="text" name="topic" class="form-control" placeholder="e.g. Deadlocks" required></div>
           <div class="row">
-            <div class="col-6 mb-3">
-              <label class="form-label">Phase</label>
+            <div class="col-6 mb-3"><label class="form-label">Phase</label>
               <select name="phase" class="form-select">
-                <option>Phase 1 · Foundations</option>
-                <option>Phase 2 · Core CS</option>
-                <option>Phase 3 · Theory + Algorithms</option>
-                <option>Phase 4 · Placement Push</option>
+                <option>Phase 1 - Foundations</option>
+                <option>Phase 2 - Core CS</option>
+                <option>Phase 3 - Theory + Algorithms</option>
+                <option>Phase 4 - Placement Push</option>
               </select>
             </div>
-            <div class="col-6 mb-3">
-              <label class="form-label">Due Date (optional)</label>
-              <input type="date" name="due_date" class="form-control">
-            </div>
+            <div class="col-6 mb-3"><label class="form-label">Due Date (optional)</label><input type="date" name="due_date" class="form-control"></div>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Notes (optional)</label>
-            <input type="text" name="notes" class="form-control" placeholder="Source, link, or checklist">
-          </div>
+          <div class="mb-3"><label class="form-label">Notes (optional)</label><input type="text" name="notes" class="form-control" placeholder="Source, link, or checklist"></div>
           <button type="submit" class="btn btn-warm w-100 py-2 fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> Add Topic</button>
         </form>
       </div>
     </div>
 
-    <!-- Log Practice -->
     <div class="card-modern mb-4">
-      <div class="card-header-modern">
-        <span><i class="bi bi-pencil-square text-primary me-2"></i> Log Practice</span>
-      </div>
+      <div class="card-header-modern"><span><i class="bi bi-pencil-square text-primary me-2"></i> Log Practice</span></div>
       <div class="card-body-modern p-3">
         <form method="POST">
           <input type="hidden" name="action" value="add_practice">
-          <div class="mb-3">
-            <label class="form-label">Subject</label>
-            <input type="text" name="subject" class="form-control" placeholder="e.g. DSA / Aptitude" value="General">
+          <div class="mb-3"><label class="form-label">Subject</label><input type="text" name="subject" class="form-control" placeholder="e.g. DSA / Aptitude" value="General"></div>
+          <div class="row">
+            <div class="col-6 mb-3"><label class="form-label">Problems Solved</label><input type="number" name="problems" class="form-control" value="0" min="0"></div>
+            <div class="col-6 mb-3"><label class="form-label">Study Hours</label><input type="number" name="hours" class="form-control" value="0" min="0" step="0.5"></div>
           </div>
           <div class="row">
-            <div class="col-6 mb-3">
-              <label class="form-label">Problems Solved</label>
-              <input type="number" name="problems" class="form-control" value="0" min="0">
-            </div>
-            <div class="col-6 mb-3">
-              <label class="form-label">Study Hours</label>
-              <input type="number" name="hours" class="form-control" value="0" min="0" step="0.5">
-            </div>
+            <div class="col-6 mb-3"><label class="form-label">Mock Score</label><input type="number" name="mock_score" class="form-control" min="0"></div>
+            <div class="col-6 mb-3"><label class="form-label">Mock Total</label><input type="number" name="mock_total" class="form-control" min="0"></div>
           </div>
-          <div class="row">
-            <div class="col-6 mb-3">
-              <label class="form-label">Mock Score</label>
-              <input type="number" name="mock_score" class="form-control" min="0">
-            </div>
-            <div class="col-6 mb-3">
-              <label class="form-label">Mock Total</label>
-              <input type="number" name="mock_total" class="form-control" min="0">
-            </div>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Notes (optional)</label>
-            <input type="text" name="notes" class="form-control" placeholder="e.g. 2 mock tests today">
-          </div>
+          <div class="mb-3"><label class="form-label">Notes (optional)</label><input type="text" name="notes" class="form-control" placeholder="e.g. 2 mock tests today"></div>
           <button type="submit" class="btn btn-warm w-100 py-2 fw-bold"><i class="bi bi-check2-circle me-1"></i> Log Today</button>
         </form>
       </div>
     </div>
 
-    <!-- Recent Practice -->
     {% if prep.recent_practice %}
     <div class="card-modern">
-      <div class="card-header-modern">
-        <span><i class="bi bi-clock-history text-primary me-2"></i> Recent Practice</span>
-      </div>
+      <div class="card-header-modern"><span><i class="bi bi-clock-history text-primary me-2"></i> Recent Practice</span></div>
       <div class="card-body-modern p-3">
         {% for p in prep.recent_practice %}
         <div class="d-flex align-items-center gap-2 py-2 border-bottom" style="border-color: var(--border-color) !important;">
           <div class="flex-grow-1" style="min-width: 0;">
             <div class="text-white fw-semibold" style="font-size: 0.85rem;">{{ p.get('Subject','') }}</div>
-            <small class="text-muted-dim" style="font-size: 0.7rem;">{{ p.get('Date','') }}
-              {% if p.get('Problems Solved') %}<span class="mx-1">·</span>{{ p.get('Problems Solved') }} problems{% endif %}
-              {% if p.get('Study Hours') %}<span class="mx-1">·</span>{{ p.get('Study Hours') }}h{% endif %}
-              {% if p.get('Mock Score') %}<span class="mx-1">·</span>Mock {{ p.get('Mock Score') }}{% if p.get('Mock Total') %}/{{ p.get('Mock Total') }}{% endif %}{% endif %}
-            </small>
+            <small class="text-muted-dim" style="font-size: 0.7rem;">{{ p.get('Date','') }}{% if p.get('Problems Solved') %}<span class="mx-1">·</span>{{ p.get('Problems Solved') }} problems{% endif %}{% if p.get('Study Hours') %}<span class="mx-1">·</span>{{ p.get('Study Hours') }}h{% endif %}{% if p.get('Mock Score') %}<span class="mx-1">·</span>Mock {{ p.get('Mock Score') }}{% if p.get('Mock Total') %}/{{ p.get('Mock Total') }}{% endif %}{% endif %}</small>
           </div>
-          <a href="/prep/practice/{{ p['_row'] }}/delete" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm" data-item="this entry" title="Remove" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"><i class="bi bi-trash"></i></a>
+          <a href="/prep/practice/{{ p['_row'] }}/delete" class="btn btn-sm btn-outline-danger border-0 rounded-circle delete-confirm" data-item="this entry" title="Remove" style="width: 30px; height: 30px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="bi bi-trash"></i></a>
         </div>
         {% endfor %}
       </div>
@@ -254,11 +500,10 @@
   function editNotes(row, btn) {
     const current = btn.getAttribute('data-notes') || '';
     Swal.fire({
-      title: 'Perspective notes',
-      text: 'Write your view, key arguments, and delivery points for this topic.',
+      title: 'Topic notes',
       input: 'textarea',
       inputValue: current,
-      inputPlaceholder: 'e.g. My stance: ... because ... Example: ... Counter-argument: ...',
+      inputPlaceholder: 'Key points, mistakes, formula, link...',
       background: '#161b2c',
       color: '#ffffff',
       confirmButtonText: 'Save',
